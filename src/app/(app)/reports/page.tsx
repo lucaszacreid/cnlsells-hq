@@ -38,11 +38,11 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
       </div>
       <Card title={`Profit & loss: ${fmtDate(from)} to ${fmtDate(to)}`}>
         <table className="t max-w-2xl"><tbody>
-          {line('Auction sales (TikTok Shop)', r.auctionGross, { indent: true })}
-          {line('Whatnot (payouts, after Whatnot fees)', r.whatnot, { indent: true })}
+          {line('TikTok Shop sales', r.auctionGross, { indent: true })}
+          {line('Whatnot sales', r.whatnot, { indent: true })}
           {line('Wholesale sales', r.wholesale, { indent: true })}
           {line('Total sales', r.gross, { bold: true })}
-          {line('TikTok fees & commission', r.fees, { neg: true, indent: true })}
+          {line('Platform fees & commission (TikTok, Whatnot)', r.fees, { neg: true, indent: true })}
           {line('Shipping / label costs', r.shipping, { neg: true, indent: true })}
           {line('Refunds', r.refunds, { neg: true, indent: true })}
           {line('Net sales', r.netSales, { bold: true })}

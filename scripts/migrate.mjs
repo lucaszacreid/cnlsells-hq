@@ -131,6 +131,8 @@ create table if not exists platform_payouts (
   notes text default '', created_at timestamptz default now());
 alter table wholesale_deals add column if not exists deal_type text not null default 'stock';
 
+alter table streams add column if not exists platform text not null default 'tiktok';
+
 create table if not exists deadlines_done (key text primary key, done_at timestamptz default now());
 create table if not exists custom_deadlines (
   id serial primary key, title text not null, date date not null, notes text default '', done boolean default false);

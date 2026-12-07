@@ -25,7 +25,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   ]);
   const upcoming = dl.filter(d => !d.done && d.date >= addDays(t, -14)).slice(0, 6);
   const dueSoon = stock.inv.filter(i => i.owed > 0 && (i.due_date ?? '9999') <= addDays(t, 30)).slice(0, 6);
-  const cashFlow = tt.payout + tt.whatnot + tt.dealPaymentsIn - tt.stockPaid - tt.expensesPaidCash - tt.labourPaid;
+  const cashFlow = tt.payout + tt.whatnotPayoutIncome + tt.dealPaymentsIn - tt.stockPaid - tt.expensesPaidCash - tt.labourPaid;
   const custOwed = (await deals(`d.status <> 'cancelled'`)).reduce((a, d) => a + d.owed, 0);
 
   const tab = (k: string, l: string) => (

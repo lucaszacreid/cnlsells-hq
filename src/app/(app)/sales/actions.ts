@@ -75,13 +75,13 @@ export async function importStreams(rows: import('@/lib/tiktokImport').LiveRow[]
       updated++; continue;
     }
     // a stream already created from Pick & Pack on the same day: attach the TikTok stats to it rather than duplicating
-    const sameDay = await sql`select id from streams where date = ${date} and room_id is null`;
+    const sameDay = await sql`select id from streams where date = ${date} and room_id is null and platform = 'tiktok'`;
     const roomsThatDay = rows.filter(x => x.date === date).length;
     if (sameDay.length === 1 && roomsThatDay === 1) {
       await sql`update streams set ${sql(stats)}, title = case when title = '' or title like 'Live auction%' then ${title} else title end where id = ${sameDay[0].id}`;
       merged++; continue;
     }
-    await sql`insert into streams ${sql({ ...stats, date, title, items_sold: items, gross_pence: gross, source: 'tiktok', notes: 'Imported from TikTok LIVE data. Add fees, payout and stock cost from the settlement.' })}`;
+    await sql`insert into streams ${sql({ ...stats, date, title, items_sold: items, gross_pence: gross, source: 'tiktok', platform: 'tiktok', notes: 'Imported from TikTok LIVE data. Add fees, payout and stock cost from the settlement.' })}`;
     added++;
   }
   revalidatePath('/', 'layout');
@@ -115,4 +115,28 @@ export async function deletePayout(id: number) {
   await requireUser('owner');
   await db()`delete from platform_payouts where id = ${id}`;
   revalidatePath('/', 'layout');
+}
+
+/** Import rows read by the universal paste reader as streams/shows for a platform. Re-importing updates, never duplicates. */
+export async function importGenericStreams(platform: string, rows: { date: string; title: string; gross: number; net: number | null; items: number; views: number }[]) {
+  await requireUser('owner');
+  const sql = db();
+  const plat = ['tiktok', 'whatnot', 'other'].includes(platform) ? platform : 'other';
+  const label = plat === 'whatnot' ? 'Whatnot show' : plat === 'tiktok' ? 'TikTok live' : 'Sale';
+  let added = 0, updated = 0;
+  for (const r of rows.slice(0, 2000)) {
+    const date = String(r.date || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    const gross = Math.max(0, Math.round(Number(r.gross) || 0));
+    const net = r.net == null ? null : Math.max(0, Math.round(Number(r.net) || 0));
+    const title = String(r.title || '').trim().slice(0, 200) || `${label} ${new Date(date + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}`;
+    const key = `${plat}:${date}:${String(r.title || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60) || gross}`;
+    const v = { platform: plat, date, title, gross_pence: gross, items_sold: Math.max(0, Math.round(Number(r.items) || 0)), views: Math.max(0, Math.round(Number(r.views) || 0)) || null,
+      ...(net != null ? { payout_pence: net, fees_pence: Math.max(0, gross - net), payout_date: date } : {}) };
+    const [ex] = await sql`select id from streams where room_id = ${key}`;
+    if (ex) { await sql`update streams set ${sql(v)} where id = ${ex.id}`; updated++; }
+    else { await sql`insert into streams ${sql({ ...v, room_id: key, source: plat, notes: `Imported (${label}).` })}`; added++; }
+  }
+  revalidatePath('/', 'layout');
+  return { added, updated, merged: 0 };
 }

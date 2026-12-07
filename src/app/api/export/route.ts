@@ -16,13 +16,14 @@ export async function GET(req: Request) {
   const f = (e: string, id: number) => files.find((x: any) => x.entity === e && x.entity_id === id)?.urls ?? '';
   const rows: any[][] = [['Type', 'Date', 'Who', 'Description', 'Category', 'Money in £', 'Money out £', 'VAT £', 'Files']];
   for (const s of await sql`select * from streams where date between ${from} and ${to} order by date`) {
-    rows.push(['Sales (gross)', s.date, 'TikTok Shop', s.title || 'Live auction', 'Sales', p(s.gross_pence), '', '', f('stream', s.id)]);
-    if (Number(s.fees_pence)) rows.push(['TikTok fees', s.date, 'TikTok Shop', s.title, 'Platform fees', '', p(s.fees_pence), '', '']);
-    if (Number(s.shipping_pence)) rows.push(['Shipping', s.date, 'TikTok Shop', s.title, 'Postage & shipping', '', p(s.shipping_pence), '', '']);
-    if (Number(s.refunds_pence)) rows.push(['Refunds', s.date, 'TikTok Shop', s.title, 'Refunds', '', p(s.refunds_pence), '', '']);
+    rows.push(['Sales (gross)', s.date, s.platform === 'whatnot' ? 'Whatnot' : 'TikTok Shop', s.title || 'Live auction', 'Sales', p(s.gross_pence), '', '', f('stream', s.id)]);
+    if (Number(s.fees_pence)) rows.push(['Platform fees', s.date, (s.platform === 'whatnot' ? 'Whatnot' : 'TikTok Shop'), s.title, 'Platform fees', '', p(s.fees_pence), '', '']);
+    if (Number(s.shipping_pence)) rows.push(['Shipping', s.date, (s.platform === 'whatnot' ? 'Whatnot' : 'TikTok Shop'), s.title, 'Postage & shipping', '', p(s.shipping_pence), '', '']);
+    if (Number(s.refunds_pence)) rows.push(['Refunds', s.date, (s.platform === 'whatnot' ? 'Whatnot' : 'TikTok Shop'), s.title, 'Refunds', '', p(s.refunds_pence), '', '']);
   }
+  const [{ shows }] = await sql`select exists (select 1 from streams where platform = 'whatnot') shows`;
   for (const w of await sql`select * from platform_payouts where date between ${from} and ${to} order by date`)
-    rows.push([`${w.platform === 'whatnot' ? 'Whatnot' : w.platform} payout`, w.date, w.platform === 'whatnot' ? 'Whatnot' : w.platform, `Payout to bank (after platform fees)${w.completed_at ? ', arrived ' + w.completed_at : ''}`, 'Whatnot sales', p(w.amount_pence), '', '', '']);
+    rows.push([shows ? 'Whatnot payout (cash to bank, for info)' : 'Whatnot payout', w.date, 'Whatnot', `Payout to bank (after platform fees)${w.completed_at ? ', arrived ' + w.completed_at : ''}`, shows ? 'Whatnot payouts' : 'Whatnot sales', shows ? '' : p(w.amount_pence), '', '', '']);
   for (const d of await sql`select d.*, c.name from wholesale_deals d join customers c on c.id = d.customer_id where d.date between ${from} and ${to} and d.status <> 'cancelled' order by d.date`)
     rows.push(['Wholesale sale', d.date, d.name, `${d.invoice_no} ${d.description}`.trim() + (Number(d.credit_used_pence) ? ` (after £${p(d.credit_used_pence)} referral credit)` : ''), 'Wholesale sales', p(Number(d.total_pence) - Number(d.credit_used_pence)), '', '', f('deal', d.id)]);
   for (const x of await sql`select p.*, d.invoice_no, c.name from deal_payments p join wholesale_deals d on d.id = p.deal_id join customers c on c.id = d.customer_id where p.date between ${from} and ${to} order by p.date`)

@@ -38,7 +38,8 @@ export default async function Numbers({ searchParams }: { searchParams: Promise<
   const [e] = await sql`select coalesce(sum(amount_pence),0)::bigint t from expenses where date between ${from} and ${to}`;
   const [l] = await sql`select coalesce(sum(pay_pence),0)::bigint t from shifts where date between ${from} and ${to}`;
   const [sold] = await sql`select (select coalesce(sum(items_sold),0) from streams)::bigint + (select coalesce(sum(units),0) from wholesale_deals where status <> 'cancelled')::bigint n`;
-  const [wn] = await sql`select coalesce(sum(amount_pence),0)::bigint t from platform_payouts where platform = 'whatnot' and date between ${from} and ${to}`;
+  const [wn] = await sql`select case when exists (select 1 from streams where platform = 'whatnot') then 0 else (select coalesce(sum(amount_pence),0) from platform_payouts where platform = 'whatnot' and date between ${from} and ${to}) end::bigint t`;
+  const [wnShows] = await sql`select coalesce(sum(gross_pence),0)::bigint t from streams where platform = 'whatnot' and date between ${from} and ${to}`;
   const [bl] = await sql.unsafe(`select ${BLENDED} b`);
   const inv = await invoices();
   // month-to-date and last-30-day run rate, all channels
@@ -115,10 +116,10 @@ export default async function Numbers({ searchParams }: { searchParams: Promise<
           <div>
             <div className="text-sm font-semibold text-taupe-l">Revenue</div>
             <div className="display num text-[clamp(56px,10vw,120px)] leading-[.9]">{gbp(rev, { dp: false })}</div>
-            <div className="mt-2 text-taupe-l">TikTok {gbp(aRev, { dp: false })} · Whatnot {gbp(wnRev, { dp: false })} · wholesale {gbp(wRev, { dp: false })} · {items.toLocaleString('en-GB')} items{wnItems ? ` (incl. ~${wnItems} est. Whatnot)` : ''}</div>
+            <div className="mt-2 text-taupe-l">TikTok {gbp(aRev - N(wnShows.t), { dp: false })} · Whatnot {gbp(wnRev + N(wnShows.t), { dp: false })} · wholesale {gbp(wRev, { dp: false })} · {items.toLocaleString('en-GB')} items{wnItems ? ` (incl. ~${wnItems} est. Whatnot)` : ''}</div>
           </div>
           <div className="grid grid-cols-2 gap-4">
-            <div className="rounded-2xl bg-white/10 p-4"><div className="text-sm text-taupe-l">Stream AOV</div><div className="display num text-5xl">{p2(streamAov)}</div><div className="text-[13px] text-taupe-l">per item at auction</div></div>
+            <div className="rounded-2xl bg-white/10 p-4"><div className="text-sm text-taupe-l">Live AOV</div><div className="display num text-5xl">{p2(streamAov)}</div><div className="text-[13px] text-taupe-l">per item, TikTok + Whatnot shows</div></div>
             <div className="rounded-2xl bg-white/10 p-4"><div className="text-sm text-taupe-l">Overall AOV</div><div className="display num text-5xl">{p2(aov)}</div><div className="text-[13px] text-taupe-l">per item, incl. wholesale</div></div>
             <div className="rounded-2xl bg-gold/90 p-4 text-ink"><div className="text-sm font-semibold">Blended stock cost</div><div className="display num text-5xl">{p2(blended)}</div><div className="text-[13px]">per item · {bought.toLocaleString('en-GB')} bought{brokeredUnits ? ` (brokered lots costed separately)` : ''}</div></div>
             <div className="rounded-2xl bg-red p-4 text-white"><div className="text-sm font-semibold">Breakeven AOV</div><div className="display num text-5xl">{p2(trueBe)}</div><div className="text-[13px]">stock + fees + running costs</div></div>

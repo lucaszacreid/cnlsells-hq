@@ -16,11 +16,12 @@ export default async function Sales() {
     with a as (select ss.stream_id, sum(ss.units * si.total_pence::numeric / nullif(si.units,0)) cost from stream_stock ss join stock_invoices si on si.id = ss.invoice_id group by 1)
     select st.*, coalesce(st.cogs_pence, a.cost) cogs, st.items_sold * (select sum(total_pence)::numeric / nullif(sum(units),0) from stock_invoices where units > 0) est from streams st left join a on a.stream_id = st.id order by date desc, id desc`);
   const payouts = await db()`select * from platform_payouts where platform = 'whatnot' order by date desc, id desc`;
-  const [ch] = await db()`select (select coalesce(sum(gross_pence),0) from streams)::bigint tiktok, (select count(*) from streams)::int nstreams,
-    (select coalesce(sum(amount_pence),0) from platform_payouts where platform = 'whatnot')::bigint whatnot,
+  const [ch] = await db()`select (select coalesce(sum(gross_pence),0) from streams where platform <> 'whatnot')::bigint tiktok, (select count(*) from streams where platform <> 'whatnot')::int nstreams,
+    (select count(*) from streams where platform = 'whatnot')::int nshows,
+    (select coalesce(sum(gross_pence),0) from streams where platform = 'whatnot')::bigint + case when exists (select 1 from streams where platform = 'whatnot') then 0 else (select coalesce(sum(amount_pence),0) from platform_payouts where platform = 'whatnot') end::bigint whatnot,
     (select coalesce(sum(total_pence - credit_used_pence),0) from wholesale_deals where status <> 'cancelled')::bigint wholesale`;
   const chTotal = Number(ch.tiktok) + Number(ch.whatnot) + Number(ch.wholesale) || 1;
-  const chans = [['TikTok Shop', Number(ch.tiktok), 'bg-ink', `${ch.nstreams} streams (sales before fees)`], ['Whatnot', Number(ch.whatnot), 'bg-[#e8c400]', `${payouts.length} payouts (after fees)`], ['Wholesale', Number(ch.wholesale), 'bg-taupe', 'direct deals']] as const;
+  const chans = [['TikTok Shop', Number(ch.tiktok), 'bg-ink', `${ch.nstreams} streams (sales before fees)`], ['Whatnot', Number(ch.whatnot), 'bg-[#e8c400]', ch.nshows ? `${ch.nshows} shows` : `${payouts.length} payouts (after fees)`], ['Wholesale', Number(ch.wholesale), 'bg-taupe', 'direct deals']] as const;
   return (
     <>
       <PageHeader title="Sales & streams" sub="Every live auction with what it made. Stock cost uses your blended average cost per item. Fill in fees and payout from the TikTok settlement so profit is accurate."
@@ -30,7 +31,7 @@ export default async function Sales() {
         <div className="mt-4 grid gap-4 sm:grid-cols-3">{chans.map(([n, v, c, sub]) => (
           <div key={n} className="flex items-start gap-3"><i className={`mt-1.5 h-3 w-3 shrink-0 rounded-full ${c}`} /><div><div className="text-sm font-semibold text-taupe">{n}</div><div className="num text-2xl font-extrabold">{gbp(v, { dp: false })}</div><div className="text-[12px] text-ink2">{sub} · {Math.round((v / chTotal) * 100)}%</div></div></div>))}</div>
       </Card>
-      <h2 className="mb-3 text-xl font-extrabold">TikTok streams</h2>
+      <h2 className="mb-3 text-xl font-extrabold">Streams &amp; shows</h2>
       <Card>
         {rows.length === 0 ? <Empty>No streams yet. <Link href="/sales/import" className="font-bold underline">Paste your TikTok LIVE export</Link>, add one by hand, or run Pick &amp; Pack and press "Save to sales".</Empty> : (
           <div className="overflow-x-auto"><table className="t">
@@ -40,7 +41,7 @@ export default async function Sales() {
               const exact = r.cogs != null, cogs = exact ? Math.round(Number(r.cogs)) : r.est != null ? Math.round(Number(r.est)) : null, profit = net - (cogs ?? 0);
               return <tr key={r.id}>
                 <td className="whitespace-nowrap"><Link className="font-bold underline-offset-2 hover:underline" href={`/sales/${r.id}`}>{fmtDate(r.date)}</Link></td>
-                <td>{r.title || '—'} {r.source === 'pickpack' && <Badge>PDF</Badge>}{r.room_id && <Badge tone="dark">TikTok</Badge>}</td>
+                <td>{r.title || '—'} {r.source === 'pickpack' && <Badge>PDF</Badge>}{r.platform === 'whatnot' ? <span className="ml-1 rounded-full bg-[#ffe14d] px-2 py-0.5 text-[11px] font-extrabold">WHATNOT</span> : r.room_id && <Badge tone="dark">TikTok</Badge>}</td>
                 <td className="r">{r.duration_mins ? `${Math.floor(r.duration_mins / 60)}h${String(r.duration_mins % 60).padStart(2, '0')}` : '—'}</td>
                 <td className="r">{r.duration_mins ? gbp(Math.round(gross / (r.duration_mins / 60)), { dp: false }) : '—'}</td>
                 <td className="r">{r.customers ?? '—'}</td>
@@ -70,7 +71,7 @@ export default async function Sales() {
             <tbody>{payouts.map((p: any) => <tr key={p.id}><td className="whitespace-nowrap font-bold">{fmtDate(p.date)} <span className="font-normal text-taupe">{String(p.initiated_at).slice(11)}</span></td><td>{p.completed_at || '—'}</td><td className="r font-bold">{gbp(Number(p.amount_pence))}</td><td>{p.status}{p.notes && <span className="text-taupe"> · {p.notes}</span>}</td>
               <td><ConfirmDelete label="×" message="Delete this payout?" action={deletePayout.bind(null, p.id)} /></td></tr>)}</tbody>
           </table></div>)}
-        <p className="mt-3 text-[12px] text-taupe">Payouts are what reached your bank after Whatnot's fees, so they count as Whatnot income. Stock cost for Whatnot sales is estimated from your TikTok ratio of stock cost to sales.</p>
+        <p className="mt-3 text-[12px] text-taupe">{ch.nshows ? 'Your Whatnot shows are imported, so these payouts are just money moving to your bank and aren\'t counted as extra sales.' : 'No Whatnot shows imported yet, so these payouts (after Whatnot fees) count as Whatnot income. Import your shows list for exact sales, fees and items.'}</p>
       </Card>
     </>
   );
