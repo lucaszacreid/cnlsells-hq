@@ -37,8 +37,8 @@ export default async function StreamPage({ params, searchParams }: { params: Pro
             ] as [string, any][]).map(([l, v]) => <div key={l}><div className="text-[12px] font-semibold text-taupe">{l}</div><div className="num text-lg font-extrabold">{v ?? '—'}</div></div>)}</div>
             <p className="mt-3 text-[12px] text-taupe">Started {s.start_at} · Room {s.room_id}</p>
           </Card>}
-          <Card title="Stock sold in this stream">
-            <p className="mb-3 text-sm text-ink2">Link the batches the items came from. Their cost becomes this stream's cost of stock sold{s.cogs_pence != null && ' (the manual figure on the left overrides this)'}.</p>
+          <Card title="Stock sold in this stream (optional)">
+            <p className="mb-3 text-sm text-ink2">You don't need this: by default the stock cost is items sold × your blended cost per item. Only link batches if you sold a specific lot and want exact figures{s.cogs_pence != null && ' (the manual figure on the left overrides this)'}.</p>
             {allocs.length > 0 && <ul className="mb-4 divide-y divide-line rounded-xl border border-line">{allocs.map((a: any) => (
               <li key={a.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
                 <span><b>{a.units} units</b> · {a.supplier} {a.invoice_no} <span className="text-taupe">{a.description}</span></span>

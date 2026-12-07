@@ -25,7 +25,7 @@ export function StreamForm({ action, s }: { action: (f: FormData) => Promise<voi
         </div>
       </fieldset>
       <div className="grid gap-4 sm:grid-cols-3">
-        <Field label="Cost of stock sold £ (optional)"><input name="cogs" inputMode="decimal" defaultValue={s?.cogs_pence != null ? pounds(s.cogs_pence) : ''} placeholder="or link stock batches below" /></Field>
+        <Field label="Cost of stock sold £ (leave blank)"><input name="cogs" inputMode="decimal" defaultValue={s?.cogs_pence != null ? pounds(s.cogs_pence) : ''} placeholder="blank = items × blended cost" /></Field>
         <Field label="Notes" className="sm:col-span-2"><input name="notes" defaultValue={s?.notes ?? ''} /></Field>
       </div>
       <Submit>Save stream</Submit>

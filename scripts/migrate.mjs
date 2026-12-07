@@ -115,6 +115,8 @@ alter table streams add column if not exists comments int;
 alter table streams add column if not exists shares int;
 create unique index if not exists streams_room_id on streams(room_id) where room_id is not null;
 
+alter table settings add column if not exists fee_pct numeric(5,2);
+
 create table if not exists deadlines_done (key text primary key, done_at timestamptz default now());
 create table if not exists custom_deadlines (
   id serial primary key, title text not null, date date not null, notes text default '', done boolean default false);

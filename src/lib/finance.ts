@@ -8,7 +8,7 @@ export type Settings = {
   business_name: string; legal_name: string; address: string; accountant: string; accountant_email: string;
   company_number: string; utr: string; incorporation_date: string | null; year_end_month: number; year_end_day: number;
   confirmation_date: string | null; cash_balance_pence: number; cash_balance_date: string | null; vat_registered: boolean;
-  referral_mode: 'fixed' | 'percent'; referral_value: number; referral_first_only: boolean;
+  referral_mode: 'fixed' | 'percent'; referral_value: number; referral_first_only: boolean; fee_pct: number | null;
 };
 export async function getSettings(): Promise<Settings> {
   const [s] = await db()<Settings[]>`select * from settings where id = 1`;
@@ -24,6 +24,9 @@ export function financialYear(s: Settings, date = today()) {
   const start = addDays(mk(Number(end.slice(0, 4)) - 1), 1);
   return { start, end };
 }
+
+/** Blended stock cost per item: everything spent on stock ÷ every unit bought (pence, may be null if no stock logged). */
+export const BLENDED = `(select sum(total_pence)::numeric / nullif(sum(units), 0) from stock_invoices where units > 0)`;
 
 const DEAL_ALLOC = `select ds.deal_id, sum(ds.units * si.total_pence::numeric / nullif(si.units, 0)) as cost
   from deal_stock ds join stock_invoices si on si.id = ds.invoice_id group by ds.deal_id`;
@@ -44,8 +47,8 @@ export async function totals(from: string, to: string): Promise<Totals> {
     with a as (${ALLOC})
     select coalesce(sum(gross_pence),0)::bigint gross, coalesce(sum(fees_pence),0)::bigint fees, coalesce(sum(shipping_pence),0)::bigint shipping,
       coalesce(sum(refunds_pence),0)::bigint refunds, coalesce(sum(payout_pence),0)::bigint payout, coalesce(sum(items_sold),0)::int items, count(*)::int streams,
-      coalesce(sum(coalesce(st.cogs_pence, a.cost, 0)),0)::bigint cogs,
-      count(*) filter (where st.cogs_pence is null and a.cost is null)::int no_cogs
+      coalesce(sum(coalesce(st.cogs_pence, a.cost, st.items_sold * ${BLENDED}, 0)),0)::bigint cogs,
+      count(*) filter (where st.cogs_pence is null and a.cost is null and ${BLENDED} is null and st.items_sold > 0)::int no_cogs
     from streams st left join a on a.stream_id = st.id where st.date between $1 and $2`, [from, to]);
   const cats = await sql<{ category: string; total: number }[]>`
     select category, sum(amount_pence)::bigint total from expenses where date between ${from} and ${to} group by category order by total desc`;
@@ -53,8 +56,8 @@ export async function totals(from: string, to: string): Promise<Totals> {
     select coalesce(sum(pay_pence),0)::bigint labour, coalesce(sum(pay_pence) filter (where paid),0)::bigint paid from shifts where date between ${from} and ${to}`;
   const [p] = await sql<{ paid: number }[]>`select coalesce(sum(amount_pence),0)::bigint paid from invoice_payments where date between ${from} and ${to}`;
   const [w] = await sql.unsafe(`with a as (${DEAL_ALLOC})
-    select coalesce(sum(total_pence - credit_used_pence),0)::bigint sales, coalesce(sum(coalesce(d.cost_pence, a.cost, 0)),0)::bigint cogs, count(*)::int n,
-      count(*) filter (where d.cost_pence is null and a.cost is null)::int no_cost
+    select coalesce(sum(total_pence - credit_used_pence),0)::bigint sales, coalesce(sum(coalesce(d.cost_pence, a.cost, nullif(d.units,0) * ${BLENDED}, 0)),0)::bigint cogs, count(*)::int n,
+      count(*) filter (where d.cost_pence is null and a.cost is null and (d.units = 0 or ${BLENDED} is null))::int no_cost
     from wholesale_deals d left join a on a.deal_id = d.id where d.status <> 'cancelled' and d.date between $1 and $2`, [from, to]);
   const [dp] = await sql<{ t: number }[]>`select coalesce(sum(amount_pence),0)::bigint t from deal_payments where date between ${from} and ${to}`;
   const n = (x: any) => Number(x) || 0;
@@ -109,9 +112,9 @@ export async function monthly(months = 12, end = today()) {
   const sql = db();
   const sales = await sql.unsafe(`with a as (${ALLOC})
     select to_char(date,'YYYY-MM') m, sum(gross_pence)::bigint gross, sum(gross_pence - fees_pence - shipping_pence - refunds_pence)::bigint net,
-      sum(coalesce(cogs_pence, a.cost, 0))::bigint cogs from streams st left join a on a.stream_id = st.id where date >= $1 group by 1`, [start]);
+      sum(coalesce(cogs_pence, a.cost, st.items_sold * ${BLENDED}, 0))::bigint cogs from streams st left join a on a.stream_id = st.id where date >= $1 group by 1`, [start]);
   const whs = await sql.unsafe(`with a as (${DEAL_ALLOC})
-    select to_char(date,'YYYY-MM') m, sum(total_pence - credit_used_pence)::bigint gross, sum(coalesce(d.cost_pence, a.cost, 0))::bigint cogs
+    select to_char(date,'YYYY-MM') m, sum(total_pence - credit_used_pence)::bigint gross, sum(coalesce(d.cost_pence, a.cost, nullif(d.units,0) * ${BLENDED}, 0))::bigint cogs
     from wholesale_deals d left join a on a.deal_id = d.id where d.status <> 'cancelled' and date >= $1 group by 1`, [start]);
   const exp = await sql`select to_char(date,'YYYY-MM') m, sum(amount_pence)::bigint t from expenses where date >= ${start} group by 1`;
   const lab = await sql`select to_char(date,'YYYY-MM') m, sum(pay_pence)::bigint t from shifts where date >= ${start} group by 1`;
@@ -152,12 +155,12 @@ export type DealRow = {
 /** Wholesale deals with what's been paid, what's owed and profit. */
 export async function deals(where = 'true'): Promise<DealRow[]> {
   const rows = await db().unsafe(`with a as (${DEAL_ALLOC})
-    select d.*, c.name customer, c.business, coalesce((select sum(amount_pence) from deal_payments p where p.deal_id = d.id),0)::bigint paid, a.cost alloc_cost
+    select d.*, c.name customer, c.business, coalesce((select sum(amount_pence) from deal_payments p where p.deal_id = d.id),0)::bigint paid, a.cost alloc_cost, nullif(d.units,0) * ${BLENDED} blended_cost
     from wholesale_deals d join customers c on c.id = d.customer_id left join a on a.deal_id = d.id where ${where}
     order by d.date desc, d.id desc`);
   return rows.map((r: any) => {
     const net = Number(r.total_pence) - Number(r.credit_used_pence), paid = Number(r.paid) || 0;
-    const cost = r.cost_pence != null ? Number(r.cost_pence) : r.alloc_cost != null ? Math.round(Number(r.alloc_cost)) : null;
+    const cost = r.cost_pence != null ? Number(r.cost_pence) : r.alloc_cost != null ? Math.round(Number(r.alloc_cost)) : r.blended_cost != null ? Math.round(Number(r.blended_cost)) : null;
     return { ...r, total_pence: Number(r.total_pence), credit_used_pence: Number(r.credit_used_pence), units: Number(r.units), net, paid,
       owed: r.status === 'cancelled' ? 0 : Math.max(0, net - paid), cost, profit: net - (cost ?? 0) };
   });

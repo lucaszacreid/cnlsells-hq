@@ -41,3 +41,23 @@ export function CashChart({ data }: { data: { label: string; cash: number }[] })
     </div>
   );
 }
+
+export function AovChart({ data, stockBe, trueBe }: { data: { label: string; aov: number; items: number }[]; stockBe: number; trueBe: number }) {
+  const f = (p: number) => '£' + (p / 100).toFixed(2);
+  return (
+    <div className="h-72 w-full">
+      <ResponsiveContainer>
+        <ComposedChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+          <CartesianGrid stroke="#eee8dc" vertical={false} />
+          <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={12} />
+          <YAxis tickFormatter={f} tickLine={false} axisLine={false} fontSize={12} width={60} />
+          <Tooltip contentStyle={{ borderRadius: 12, border: '1px solid #ddd6c6', fontFamily: 'Archivo' }} formatter={(v: any, n: any) => n === 'Items' ? v : f(Number(v))} />
+          <Legend wrapperStyle={{ fontSize: 13 }} />
+          <Bar isAnimationActive={false} dataKey="aov" name="Avg per item" fill="#221d0b" radius={[6, 6, 0, 0]} />
+          <ReferenceLine y={trueBe} stroke="#c8312b" strokeWidth={2} strokeDasharray="6 4" label={{ value: 'Breakeven', position: 'insideTopRight', fill: '#c8312b', fontSize: 12 }} />
+          <ReferenceLine y={stockBe} stroke="#d4a021" strokeWidth={2} label={{ value: 'Stock cost', position: 'insideBottomRight', fill: '#9a6f00', fontSize: 12 }} />
+        </ComposedChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}

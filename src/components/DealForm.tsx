@@ -13,7 +13,7 @@ export function DealFields({ d }: { d?: any }) {
         <Field label="What they're buying" className="sm:col-span-2"><input name="description" defaultValue={d?.description ?? ''} placeholder="e.g. 50 mixed hoodies, job lot" /></Field>
         <Field label="Units"><input name="units" inputMode="numeric" defaultValue={d?.units ?? ''} /></Field>
         <Field label="Price agreed £"><input name="total" inputMode="decimal" defaultValue={d ? pounds(d.total_pence) : ''} required /></Field>
-        <Field label="Stock cost £ (optional)"><input name="cost" inputMode="decimal" defaultValue={d?.cost_pence != null ? pounds(d.cost_pence) : ''} placeholder="or link batches" /></Field>
+        <Field label="Stock cost £ (optional)"><input name="cost" inputMode="decimal" defaultValue={d?.cost_pence != null ? pounds(d.cost_pence) : ''} placeholder="blank = units × blended cost" /></Field>
         <Field label="Payment due by"><input type="date" name="due_date" defaultValue={d ? d.due_date ?? '' : addDays(today(), 7)} /></Field>
         <Field label="Delivered on"><input type="date" name="delivered_date" defaultValue={d?.delivered_date ?? ''} /></Field>
         <Field label="Notes" className="sm:col-span-2"><input name="notes" defaultValue={d?.notes ?? ''} /></Field>
