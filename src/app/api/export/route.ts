@@ -11,7 +11,8 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const from = url.searchParams.get('from') || '2000-01-01', to = url.searchParams.get('to') || '2999-12-31';
   const sql = db();
-  const files = await sql`select entity, entity_id, string_agg(url, ' ') urls from attachments group by 1, 2`;
+  const origin = new URL(req.url).origin;
+  const files = await sql`select entity, entity_id, string_agg(${origin + '/api/files/'} || id::text, ' ') urls from attachments group by 1, 2`;
   const f = (e: string, id: number) => files.find((x: any) => x.entity === e && x.entity_id === id)?.urls ?? '';
   const rows: any[][] = [['Type', 'Date', 'Who', 'Description', 'Category', 'Money in £', 'Money out £', 'VAT £', 'Files']];
   for (const s of await sql`select * from streams where date between ${from} and ${to} order by date`) {

@@ -1,5 +1,6 @@
 import { db } from '@/lib/db';
-import { saveAttachment, deleteAttachment } from '@/lib/attachments';
+import { deleteAttachment } from '@/lib/attachments';
+import { filesEnabled } from '@/lib/blob';
 import { Uploader, ConfirmDelete } from './client';
 
 export async function Files({ entity, id }: { entity: string; id: number }) {
@@ -11,14 +12,14 @@ export async function Files({ entity, id }: { entity: string; id: number }) {
         <ul className="divide-y divide-line rounded-xl border border-line">
           {files.map(f => (
             <li key={f.id} className="flex items-center justify-between gap-3 px-3 py-2">
-              <a href={f.url} target="_blank" rel="noreferrer" className="min-w-0 truncate font-semibold underline decoration-taupe-l underline-offset-2">{f.filename}</a>
+              <a href={`/api/files/${f.id}`} target="_blank" rel="noreferrer" className="min-w-0 truncate font-semibold underline decoration-taupe-l underline-offset-2">{f.filename}</a>
               <span className="flex shrink-0 items-center gap-3 text-[12px] text-taupe">{Math.max(1, Math.round(f.size / 1024))} KB
                 <ConfirmDelete label="Remove" message={`Remove ${f.filename}?`} action={deleteAttachment.bind(null, f.id)} /></span>
             </li>
           ))}
         </ul>
       )}
-      <Uploader entity={entity} entityId={id} save={saveAttachment} enabled={!!process.env.BLOB_READ_WRITE_TOKEN} />
+      <Uploader entity={entity} entityId={id} enabled={filesEnabled()} />
     </div>
   );
 }
