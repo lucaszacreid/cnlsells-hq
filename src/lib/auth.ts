@@ -33,6 +33,6 @@ export async function getUser(): Promise<User | null> {
 export async function requireUser(role?: 'owner'): Promise<User> {
   const u = await getUser();
   if (!u) redirect('/login');
-  if (role === 'owner' && u.role !== 'owner') redirect('/pick-pack');
+  if (role === 'owner' && u.role !== 'owner') redirect('/me');
   return u;
 }

@@ -11,7 +11,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="lg:grid lg:min-h-screen lg:grid-cols-[250px_minmax(0,1fr)]">
       <div className="bg-ink lg:min-h-screen"><aside className="sticky top-0 z-40 bg-ink px-4 py-3 lg:h-screen lg:overflow-y-auto lg:py-6">
-        <Link href={u.role === 'owner' ? '/' : '/pick-pack'} className="mb-0 flex items-center gap-3 lg:mb-6">
+        <Link href={u.role === 'owner' ? '/' : '/me'} className="mb-0 flex items-center gap-3 lg:mb-6">
           <Logo size={44} />
           <span className="display text-2xl text-white">HQ</span>
         </Link>

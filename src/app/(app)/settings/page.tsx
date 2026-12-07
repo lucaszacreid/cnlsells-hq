@@ -80,15 +80,15 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <Card title="Logins">
             <ul className="mb-4 divide-y divide-line">{users.map((u: any) => (
               <li key={u.id} className="flex items-center justify-between gap-2 py-2"><span><b>{u.name}</b> <span className="text-[13px] text-taupe">{u.email}</span></span>
-                <span className="flex items-center gap-2"><Badge tone={u.role === 'owner' ? 'dark' : 'plain'}>{u.role === 'owner' ? 'Owner' : 'Staff'}</Badge>{u.id !== me.id && <ConfirmDelete label="×" message={`Remove ${u.name}'s login?`} action={removeUser.bind(null, u.id)} />}</span></li>))}</ul>
+                <span className="flex items-center gap-2"><Badge tone={u.role === 'owner' ? 'dark' : 'plain'}>{u.role === 'owner' ? 'Owner' : 'Team member'}</Badge>{u.id !== me.id && <ConfirmDelete label="×" message={`Remove ${u.name}'s login?`} action={removeUser.bind(null, u.id)} />}</span></li>))}</ul>
             <form action={addUser} className="grid gap-3 sm:grid-cols-2">
               <Field label="Name"><input name="name" required /></Field>
               <Field label="Email"><input type="email" name="email" required /></Field>
               <Field label="Password (8+)"><input type="password" name="password" minLength={8} required /></Field>
-              <Field label="Access"><select name="role"><option value="staff">Staff: Pick & Pack and own hours</option><option value="owner">Owner: everything</option></select></Field>
+              <Field label="Access"><select name="role"><option value="staff">Team member: own shifts, hours & pay, plus Pick & Pack</option><option value="owner">Owner: everything</option></select></Field>
               <div className="sm:col-span-2"><Submit>Add login</Submit></div>
             </form>
-            <p className="mt-3 text-[13px] text-taupe">Adding an email that already exists resets its password.</p>
+            <p className="mt-3 text-[13px] text-taupe">Adding an email that already exists resets its password. Tip: create team logins from the Team page so they're linked to their shifts automatically.</p>
           </Card>
           <Card title="Change my password">
             <form action={changePw} className="flex flex-wrap items-end gap-3"><Field label="New password" className="min-w-48 flex-1"><input type="password" name="password" minLength={8} required /></Field><Submit>Change</Submit></form>

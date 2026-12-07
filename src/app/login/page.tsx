@@ -14,7 +14,7 @@ async function login(formData: FormData) {
   const [u] = await db()<(User & { password_hash: string })[]>`select * from users where email = ${email}`;
   if (!u || !(await bcrypt.compare(pw, u.password_hash))) redirect('/login?e=1');
   await createSession(u);
-  redirect(u.role === 'owner' ? '/' : '/pick-pack');
+  redirect(u.role === 'owner' ? '/' : '/me');
 }
 
 export default async function Login({ searchParams }: { searchParams: Promise<{ e?: string }> }) {

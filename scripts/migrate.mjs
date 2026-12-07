@@ -68,6 +68,11 @@ create index if not exists attachments_entity on attachments(entity, entity_id);
 
 alter table people add column if not exists user_id int references users(id) on delete set null;
 
+create table if not exists rota (
+  id serial primary key, person_id int not null references people(id) on delete cascade, date date not null,
+  start_time text not null default '', end_time text not null default '', notes text default '',
+  shift_id int references shifts(id) on delete set null, created_at timestamptz default now());
+
 create table if not exists deadlines_done (key text primary key, done_at timestamptz default now());
 create table if not exists custom_deadlines (
   id serial primary key, title text not null, date date not null, notes text default '', done boolean default false);

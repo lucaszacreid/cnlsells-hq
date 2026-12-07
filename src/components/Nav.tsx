@@ -16,7 +16,7 @@ const OWNER = [
   { href: '/deadlines', label: 'Deadlines' },
   { href: '/settings', label: 'Settings' },
 ];
-const STAFF = [{ href: '/pick-pack', label: 'Pick & Pack' }, { href: '/team', label: 'My hours' }];
+const STAFF = [{ href: '/me', label: 'My shifts & pay' }, { href: '/pick-pack', label: 'Pick & Pack' }];
 
 export function Nav({ role, name, logout }: { role: string; name: string; logout: () => Promise<void> }) {
   const path = usePathname();
