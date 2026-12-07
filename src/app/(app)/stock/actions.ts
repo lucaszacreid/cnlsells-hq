@@ -54,3 +54,31 @@ export async function deletePayment(pid: number) {
   await db()`delete from invoice_payments where id = ${pid}`;
   revalidatePath('/', 'layout');
 }
+
+/** Save a stock invoice read from a supplier PDF (after the user has checked it). Returns the new id. */
+export async function createInvoiceFromDraft(d: {
+  supplier: string; invoice_no: string; description: string; order_date: string; due_date: string; expected_date: string; status: string;
+  billed_to: string; paid_now: number; lines: { sku: string; description: string; qty: number; unit_pence: number; net_pence: number; vat_pence: number; is_charge: boolean }[];
+}) {
+  await requireUser('owner');
+  const sql = db();
+  const lines = (d.lines || []).slice(0, 500).map((l, i) => ({
+    sku: String(l.sku || '').slice(0, 60), description: String(l.description || '').slice(0, 300), qty: Number(l.qty) || 0,
+    unit_pence: Math.round(Number(l.unit_pence) || 0), net_pence: Math.round(Number(l.net_pence) || 0), vat_pence: Math.round(Number(l.vat_pence) || 0), is_charge: !!l.is_charge, position: i,
+  }));
+  const net = lines.reduce((a, l) => a + l.net_pence, 0), vat = lines.reduce((a, l) => a + l.vat_pence, 0);
+  const units = Math.round(lines.filter(l => !l.is_charge).reduce((a, l) => a + l.qty, 0));
+  const status = ['preorder', 'in_transit', 'received'].includes(d.status) ? d.status : 'received';
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(d.order_date) ? d.order_date : new Date().toISOString().slice(0, 10);
+  const ok = (x: string) => (/^\d{4}-\d{2}-\d{2}$/.test(x) ? x : null);
+  const [r] = await sql`insert into stock_invoices ${sql({
+    supplier: String(d.supplier || 'Unknown supplier').slice(0, 120), invoice_no: String(d.invoice_no || '').slice(0, 60), description: String(d.description || '').slice(0, 300),
+    order_date: date, due_date: ok(d.due_date), expected_date: ok(d.expected_date), received_date: status === 'received' ? date : null, status,
+    units, total_pence: net + vat, net_pence: net, vat_pence: vat, billed_to: String(d.billed_to || '').slice(0, 120), notes: '',
+  })} returning id`;
+  for (const l of lines) await sql`insert into stock_invoice_lines ${sql({ ...l, invoice_id: r.id })}`;
+  const paid = Math.round(Number(d.paid_now) || 0);
+  if (paid > 0) await sql`insert into invoice_payments (invoice_id, date, amount_pence, method, note) values (${r.id}, ${date}, ${Math.min(paid, net + vat)}, 'Bank', 'Paid')`;
+  revalidatePath('/', 'layout');
+  return r.id as number;
+}

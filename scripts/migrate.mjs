@@ -117,6 +117,14 @@ create unique index if not exists streams_room_id on streams(room_id) where room
 
 alter table settings add column if not exists fee_pct numeric(5,2);
 
+alter table stock_invoices add column if not exists net_pence bigint;
+alter table stock_invoices add column if not exists vat_pence bigint default 0;
+alter table stock_invoices add column if not exists billed_to text default '';
+create table if not exists stock_invoice_lines (
+  id serial primary key, invoice_id int not null references stock_invoices(id) on delete cascade, sku text default '',
+  description text not null default '', qty numeric(12,2) default 0, unit_pence bigint default 0, net_pence bigint default 0,
+  vat_pence bigint default 0, is_charge boolean default false, position int default 0);
+
 create table if not exists deadlines_done (key text primary key, done_at timestamptz default now());
 create table if not exists custom_deadlines (
   id serial primary key, title text not null, date date not null, notes text default '', done boolean default false);

@@ -26,7 +26,7 @@ export function financialYear(s: Settings, date = today()) {
 }
 
 /** Blended stock cost per item: everything spent on stock ÷ every unit bought (pence, may be null if no stock logged). */
-export const BLENDED = `(select sum(total_pence)::numeric / nullif(sum(units), 0) from stock_invoices where units > 0)`;
+export const BLENDED = `(select sum(total_pence - case when (select vat_registered from settings where id = 1) then coalesce(vat_pence, 0) else 0 end)::numeric / nullif(sum(units), 0) from stock_invoices where units > 0)`;
 
 const DEAL_ALLOC = `select ds.deal_id, sum(ds.units * si.total_pence::numeric / nullif(si.units, 0)) as cost
   from deal_stock ds join stock_invoices si on si.id = ds.invoice_id group by ds.deal_id`;
@@ -76,7 +76,7 @@ export async function totals(from: string, to: string): Promise<Totals> {
 
 export type InvoiceRow = {
   id: number; supplier: string; invoice_no: string; description: string; order_date: string; expected_date: string | null;
-  received_date: string | null; due_date: string | null; status: string; units: number; total_pence: number;
+  received_date: string | null; due_date: string | null; status: string; units: number; total_pence: number; billed_to?: string; net_pence?: number | null; vat_pence?: number | null;
   paid: number; owed: number; allocated: number; remaining: number; cpu: number; remainingValue: number;
 };
 export async function invoices(where = 'true'): Promise<InvoiceRow[]> {
