@@ -87,3 +87,32 @@ export async function importStreams(rows: import('@/lib/tiktokImport').LiveRow[]
   revalidatePath('/', 'layout');
   return { added, updated, merged };
 }
+
+/** Import Whatnot payouts. Matched by date/time and amount, so pasting the same list again never duplicates. */
+export async function importWhatnot(rows: import('@/lib/whatnotImport').Payout[]) {
+  await requireUser('owner');
+  const sql = db();
+  let added = 0, skipped = 0;
+  for (const r of rows.slice(0, 2000)) {
+    const amt = Math.round(Number(r.amount_pence) || 0), date = String(r.date || '');
+    if (amt <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    const key = String(r.ext_key || '').slice(0, 120);
+    const res = await sql`insert into platform_payouts (platform, amount_pence, date, initiated_at, completed_at, status, ext_key)
+      values ('whatnot', ${amt}, ${date}, ${String(r.initiated_at || '').slice(0, 30)}, ${String(r.completed_at || '').slice(0, 30)}, ${String(r.status || '').slice(0, 20)}, ${key})
+      on conflict (ext_key) do update set status = excluded.status, completed_at = excluded.completed_at returning (xmax = 0) inserted`;
+    if (res[0]?.inserted) added++; else skipped++;
+  }
+  revalidatePath('/', 'layout');
+  return { added, updated: skipped, merged: 0 };
+}
+export async function addPayout(f: FormData) {
+  await requireUser('owner');
+  const amt = toPence(f.get('amount')), date = String(f.get('date') || '');
+  if (amt > 0 && date) await db()`insert into platform_payouts (platform, amount_pence, date, status, notes) values (${String(f.get('platform') || 'whatnot')}, ${amt}, ${date}, 'Completed', ${String(f.get('notes') || '')})`;
+  revalidatePath('/', 'layout');
+}
+export async function deletePayout(id: number) {
+  await requireUser('owner');
+  await db()`delete from platform_payouts where id = ${id}`;
+  revalidatePath('/', 'layout');
+}

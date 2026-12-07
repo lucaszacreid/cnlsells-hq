@@ -20,6 +20,14 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const sold = await db()`select ss.units, st.id, st.date, st.title from stream_stock ss join streams st on st.id = ss.stream_id where ss.invoice_id = ${id} order by st.date`;
   const sup = (await db()`select distinct supplier from stock_invoices order by 1`).map((r: any) => r.supplier);
   const lines = await db()`select * from stock_invoice_lines where invoice_id = ${id} order by position, id`;
+  const brokered = await db()`select ds.units, d.id, d.invoice_no, d.date, d.deal_type, d.total_pence - d.credit_used_pence net, c.name,
+      coalesce((select sum(amount_pence) from deal_payments p where p.deal_id = d.id),0)::bigint paid,
+      coalesce((select sum(units) from deal_stock x where x.deal_id = d.id),0)::int deal_units
+    from deal_stock ds join wholesale_deals d on d.id = ds.deal_id join customers c on c.id = d.customer_id where ds.invoice_id = ${id} and d.status <> 'cancelled' order by d.date`;
+  // share of each deal's price that relates to this invoice (a deal can draw on several invoices)
+  const bRows = brokered.map((b: any) => ({ ...b, value: Math.round(Number(b.net) * (b.deal_units ? b.units / b.deal_units : 1)), paidShare: Math.round(Number(b.paid) * (b.deal_units ? b.units / b.deal_units : 1)) }));
+  const bUnits = bRows.reduce((a: number, b: any) => a + b.units, 0), bValue = bRows.reduce((a: number, b: any) => a + b.value, 0), bPaid = bRows.reduce((a: number, b: any) => a + b.paidShare, 0);
+  const bCost = Math.round(bUnits * i.cpu), keepUnits = i.units - bUnits, netCost = i.total_pence - bValue;
   const [st] = await db()`select legal_name, business_name from settings where id = 1`;
   const wrongCo = !!i.billed_to && !String(i.billed_to).toLowerCase().includes(String(st.legal_name || 'cnl').toLowerCase().split(' ')[0]);
   return (
@@ -31,7 +39,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
         <Stat tone="dark" label="Invoice total" value={gbp(i.total_pence)} sub={`${i.units} units @ ${gbp(Math.round(i.cpu))}`} />
         <Stat label="Paid" value={gbp(i.paid)} />
         <Stat label="Still owed" value={gbp(i.owed)} tone={i.owed && i.due_date && i.due_date < today() ? 'bad' : i.owed ? 'warn' : 'good'} sub={i.owed ? `due ${fmtDate(i.due_date)}` : 'fully paid'} />
-        <Stat label="Units left" value={`${i.remaining} / ${i.units}`} sub={`${gbp(i.remainingValue)} at cost`} />
+        <Stat label="Units" value={i.units} sub={i.allocated ? `${i.allocated} sold on wholesale · ${i.remaining} for you` : `${gbp(Math.round(i.cpu))} each incl. VAT`} />
       </div>
       <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="space-y-6">
@@ -60,6 +68,15 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
               <Submit className="sm:col-span-2">Record payment</Submit></form> : <p className="text-sm font-semibold text-good">Fully paid.</p>}
           </Card>
           <Card title="Invoice & documents"><Files entity="stock" id={id} /></Card>
+          <Card title="Sold on / brokered">
+            {bRows.length === 0 ? <p className="text-sm text-taupe">None of this order has been sold on wholesale. <a className="underline" href="/wholesale/new?type=broker">Broker some of it</a></p> : <>
+              <ul className="mb-3 space-y-1 text-sm">{bRows.map((b: any) => <li key={b.id}><a className="font-bold underline" href={`/wholesale/${b.id}`}>{b.name} · {b.invoice_no}</a>: {b.units} units for {gbp(b.value)} <span className="text-taupe">({gbp(b.paidShare)} paid)</span></li>)}</ul>
+              <div className="rounded-xl bg-paper p-3 text-sm">
+                <div><b>{bUnits}</b> of {i.units} units sold on for <b>{gbp(bValue)}</b> (they cost {gbp(bCost)}, so <b className={bValue - bCost >= 0 ? 'text-good' : 'text-red'}>{gbp(bValue - bCost)}</b> margin).</div>
+                <div className="mt-1">That covers <b>{Math.round((bValue / Math.max(1, i.total_pence)) * 100)}%</b> of this invoice. Your net cost for the {keepUnits} units you keep: <b>{gbp(Math.max(0, netCost))}</b>{keepUnits > 0 && <> (<b>{gbp(Math.round(Math.max(0, netCost) / keepUnits))}</b> each)</>}.</div>
+                {bValue - bPaid > 0 && <div className="mt-1 text-[#8a6200]">Still to collect from buyers: <b>{gbp(bValue - bPaid)}</b></div>}
+              </div></>}
+          </Card>
           <Card title="Sold through">{sold.length ? <ul className="space-y-1 text-sm">{sold.map((r: any, k: number) => <li key={k}><a className="underline" href={`/sales/${r.id}`}>{fmtDate(r.date)} {r.title}</a>: {r.units} units</li>)}</ul> : <p className="text-sm text-taupe">Not linked to any stream yet. Link it from a stream's page.</p>}</Card>
         </div>
       </div>

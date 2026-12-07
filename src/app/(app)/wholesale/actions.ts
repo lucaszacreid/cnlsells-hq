@@ -26,7 +26,10 @@ export async function createDeal(f: FormData) {
   }
   if (!customerId) redirect('/wholesale/new?err=customer');
   const v = fields(f);
-  const [deal] = await sql`insert into wholesale_deals ${sql({ ...v, customer_id: customerId })} returning id`;
+  const dealType = f.get('deal_type') === 'broker' ? 'broker' : 'stock';
+  const [deal] = await sql`insert into wholesale_deals ${sql({ ...v, customer_id: customerId, deal_type: dealType })} returning id`;
+  const bInv = Number(f.get('broker_invoice_id')), bUnits = Math.round(Number(f.get('broker_units')) || 0);
+  if (dealType === 'broker' && bInv && bUnits > 0) await sql`insert into deal_stock (deal_id, invoice_id, units) values (${deal.id}, ${bInv}, ${bUnits})`;
   if (!v.invoice_no) await sql`update wholesale_deals set invoice_no = ${'W-' + v.date.slice(0, 4) + '-' + String(deal.id).padStart(4, '0')} where id = ${deal.id}`;
   const paid = toPence(f.get('paid_now'));
   if (paid > 0) await sql`insert into deal_payments (deal_id, date, amount_pence, method, note) values (${deal.id}, ${v.date}, ${paid}, ${String(f.get('paid_method') || 'Bank')}, 'Paid on the day')`;
@@ -124,5 +127,11 @@ export async function rewardReferrer(id: number, f: FormData) {
   const amt = toPence(f.get('amount'));
   if (amt > 0) await sql`insert into referral_credits (customer_id, kind, amount_pence, date, referred_customer_id, deal_id, note)
     values (${deal.referred_by}, 'earned', ${amt}, ${today()}, ${deal.customer_id}, ${id}, 'Referral credit')`;
+  revalidatePath('/', 'layout');
+}
+
+export async function setDealType(id: number, type: string) {
+  await requireUser('owner');
+  await db()`update wholesale_deals set deal_type = ${type === 'broker' ? 'broker' : 'stock'} where id = ${id}`;
   revalidatePath('/', 'layout');
 }

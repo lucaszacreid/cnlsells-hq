@@ -40,7 +40,7 @@ export default async function Wholesale({ searchParams }: { searchParams: Promis
               <tr key={d.id}>
                 <td className="whitespace-nowrap"><Link href={`/wholesale/${d.id}`} className="font-bold hover:underline">{fmtDate(d.date)}</Link><div className="text-[12px] text-taupe">{d.invoice_no}</div></td>
                 <td><Link href={`/customers/${d.customer_id}`} className="font-semibold hover:underline">{d.customer}</Link>{d.business && <div className="text-[12px] text-taupe">{d.business}</div>}</td>
-                <td className="text-[14px]">{d.description || '—'}{d.units ? <span className="text-taupe"> · {d.units} units</span> : ''}</td>
+                <td className="text-[14px]">{(d as any).deal_type === 'broker' && <Badge tone="dark">Brokered</Badge>} {d.description || '—'}{d.units ? <span className="text-taupe"> · {d.units} units</span> : ''}</td>
                 <td className="r">{gbp(d.net)}{d.credit_used_pence > 0 && <div className="text-[12px] text-taupe">after {gbp(d.credit_used_pence)} credit</div>}</td>
                 <td className={`r ${d.profit < 0 ? 'text-red' : ''}`}>{d.cost == null ? <Badge tone="warn">no cost</Badge> : gbp(d.profit)}</td>
                 <td className="r font-bold">{d.owed ? gbp(d.owed) : '—'}</td>

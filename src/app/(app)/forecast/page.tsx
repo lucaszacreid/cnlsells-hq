@@ -26,8 +26,9 @@ export default async function Forecast({ searchParams }: { searchParams: Promise
   const since = addDays(t, -56);
   const [h] = await sql`select coalesce(sum(case when payout_pence > 0 then payout_pence else gross_pence - fees_pence - shipping_pence - refunds_pence end),0)::bigint inc from streams where date > ${since}`;
   const [l] = await sql`select coalesce(sum(pay_pence),0)::bigint t from shifts where date > ${since}`;
+  const [wn] = await sql`select coalesce(sum(amount_pence),0)::bigint t from platform_payouts where date > ${since}`;
   const [b] = await sql`select coalesce(sum(amount_pence),0)::bigint t from invoice_payments where date > ${since}`;
-  const avgIn = Math.round(Number(h.inc) / 8), avgLab = Math.round(Number(l.t) / 8), avgBuy = Math.round(Number(b.t) / 8);
+  const avgIn = Math.round((Number(h.inc) + Number(wn.t)) / 8), avgLab = Math.round(Number(l.t) / 8), avgBuy = Math.round(Number(b.t) / 8);
   const weeks = Math.min(52, Math.max(4, Number(q.w) || 13));
   const weeklyIn = q.rev != null && q.rev !== '' ? toPence(q.rev) : avgIn;
   const weeklyBuy = q.buy != null && q.buy !== '' ? toPence(q.buy) : 0;

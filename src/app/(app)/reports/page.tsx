@@ -39,6 +39,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
       <Card title={`Profit & loss: ${fmtDate(from)} to ${fmtDate(to)}`}>
         <table className="t max-w-2xl"><tbody>
           {line('Auction sales (TikTok Shop)', r.auctionGross, { indent: true })}
+          {line('Whatnot (payouts, after Whatnot fees)', r.whatnot, { indent: true })}
           {line('Wholesale sales', r.wholesale, { indent: true })}
           {line('Total sales', r.gross, { bold: true })}
           {line('TikTok fees & commission', r.fees, { neg: true, indent: true })}

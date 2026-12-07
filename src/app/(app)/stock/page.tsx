@@ -30,12 +30,12 @@ export default async function Stock({ searchParams }: { searchParams: Promise<{ 
       <Card>
         {rows.length === 0 ? <Empty>Nothing here yet. <Link className="font-bold underline" href="/stock/new">Add a stock invoice</Link>.</Empty> : (
           <div className="overflow-x-auto"><table className="t">
-            <thead><tr><th>Supplier</th><th>Status</th><th className="r">Units left</th><th className="r">Cost/unit</th><th className="r">Total</th><th className="r">Paid</th><th className="r">Owed</th><th>Due</th></tr></thead>
+            <thead><tr><th>Supplier</th><th>Status</th><th className="r">Units</th><th className="r">Cost/unit</th><th className="r">Total</th><th className="r">Paid</th><th className="r">Owed</th><th>Due</th></tr></thead>
             <tbody>{rows.map(i => (
               <tr key={i.id}>
                 <td><Link href={`/stock/${i.id}`} className="font-bold underline-offset-2 hover:underline">{i.supplier}</Link><div className="text-[12px] text-taupe">{[i.invoice_no, i.description].filter(Boolean).join(' · ')}</div></td>
                 <td><Badge tone={ST[i.status]?.[1]}>{ST[i.status]?.[0] ?? i.status}</Badge>{i.status !== 'received' && i.expected_date && <div className="mt-1 text-[12px] text-taupe">due in {fmtDate(i.expected_date)}</div>}</td>
-                <td className="r">{i.remaining} / {i.units}</td><td className="r">{gbp(Math.round(i.cpu))}</td><td className="r">{gbp(i.total_pence)}</td><td className="r">{gbp(i.paid)}</td>
+                <td className="r">{i.units}{i.allocated > 0 && <div className="text-[12px] text-taupe">{i.allocated} sold on</div>}</td><td className="r">{gbp(Math.round(i.cpu))}</td><td className="r">{gbp(i.total_pence)}</td><td className="r">{gbp(i.paid)}</td>
                 <td className={`r font-bold ${i.owed ? '' : 'text-good'}`}>{i.owed ? gbp(i.owed) : 'Paid'}</td>
                 <td className={`whitespace-nowrap ${i.owed && i.due_date && i.due_date < t ? 'font-bold text-red' : ''}`}>{i.owed ? fmtDate(i.due_date) : ''}</td>
               </tr>))}</tbody>

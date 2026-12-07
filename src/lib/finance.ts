@@ -26,7 +26,13 @@ export function financialYear(s: Settings, date = today()) {
 }
 
 /** Blended stock cost per item: everything spent on stock ÷ every unit bought (pence, may be null if no stock logged). */
-export const BLENDED = `(select sum(total_pence - case when (select vat_registered from settings where id = 1) then coalesce(vat_pence, 0) else 0 end)::numeric / nullif(sum(units), 0) from stock_invoices where units > 0)`;
+const VATX = `case when (select vat_registered from settings where id = 1) then coalesce(si.vat_pence, 0) else 0 end`;
+const ALLOCATED = `(select ds.invoice_id, ds.units from deal_stock ds union all select ss.invoice_id, ss.units from stream_stock ss)`;
+/** Blended cost per item for general stock: total stock cost ÷ units bought, leaving out units tied to a specific sale
+ *  (brokered / linked wholesale lots and any stream with exact batches), which carry their own exact cost. */
+export const BLENDED = `((select sum(si.total_pence - ${VATX})::numeric from stock_invoices si where si.units > 0)
+  - coalesce((select sum(al.units * (si.total_pence - ${VATX})::numeric / nullif(si.units, 0)) from ${ALLOCATED} al join stock_invoices si on si.id = al.invoice_id), 0))
+  / nullif((select sum(units) from stock_invoices where units > 0) - coalesce((select sum(units) from ${ALLOCATED} al2), 0), 0)`;
 
 const DEAL_ALLOC = `select ds.deal_id, sum(ds.units * si.total_pence::numeric / nullif(si.units, 0)) as cost
   from deal_stock ds join stock_invoices si on si.id = ds.invoice_id group by ds.deal_id`;
@@ -38,7 +44,7 @@ export type Totals = {
   gross: number; fees: number; shipping: number; refunds: number; payout: number; items: number; streams: number;
   netSales: number; cogs: number; noCogs: number; grossProfit: number; expenses: number; labour: number; netProfit: number;
   byCategory: { category: string; total: number }[]; stockPaid: number; expensesPaidCash: number; labourPaid: number;
-  auctionGross: number; wholesale: number; wholesaleCogs: number; wholesaleDeals: number; wholesaleNoCost: number; dealPaymentsIn: number;
+  auctionGross: number; whatnot: number; whatnotCogs: number; wholesale: number; wholesaleCogs: number; wholesaleDeals: number; wholesaleNoCost: number; dealPaymentsIn: number;
 };
 
 export async function totals(from: string, to: string): Promise<Totals> {
@@ -60,15 +66,20 @@ export async function totals(from: string, to: string): Promise<Totals> {
       count(*) filter (where d.cost_pence is null and a.cost is null and (d.units = 0 or ${BLENDED} is null))::int no_cost
     from wholesale_deals d left join a on a.deal_id = d.id where d.status <> 'cancelled' and d.date between $1 and $2`, [from, to]);
   const [dp] = await sql<{ t: number }[]>`select coalesce(sum(amount_pence),0)::bigint t from deal_payments where date between ${from} and ${to}`;
+  const [wn] = await sql<{ t: number }[]>`select coalesce(sum(amount_pence),0)::bigint t from platform_payouts where platform = 'whatnot' and date between ${from} and ${to}`;
+  const whatnot = Number(wn.t) || 0;
+  // Whatnot payouts have no item counts, so stock used is estimated from the TikTok ratio of stock cost to sales
+  const [ratio] = whatnot ? await sql.unsafe(`select ${BLENDED} / nullif((select sum(gross_pence)::numeric / nullif(sum(items_sold), 0) from streams), 0) r`) : [{ r: 0 }];
+  const whatnotCogs = Math.round(whatnot * Math.min(1, Number(ratio?.r) || 0));
   const n = (x: any) => Number(x) || 0;
   const expenses = cats.reduce((a, c) => a + n(c.total), 0);
   const wSales = n(w.sales), wCogs = Math.round(n(w.cogs));
-  const netSales = n(s.gross) + wSales - n(s.fees) - n(s.shipping) - n(s.refunds);
-  const grossProfit = netSales - n(s.cogs) - wCogs;
+  const netSales = n(s.gross) + wSales + whatnot - n(s.fees) - n(s.shipping) - n(s.refunds);
+  const grossProfit = netSales - n(s.cogs) - wCogs - whatnotCogs;
   return {
-    auctionGross: n(s.gross), wholesale: wSales, wholesaleCogs: wCogs, wholesaleDeals: n(w.n), wholesaleNoCost: n(w.no_cost), dealPaymentsIn: n(dp.t),
-    gross: n(s.gross) + wSales, fees: n(s.fees), shipping: n(s.shipping), refunds: n(s.refunds), payout: n(s.payout), items: n(s.items), streams: n(s.streams),
-    netSales, cogs: Math.round(n(s.cogs)) + wCogs, noCogs: n(s.no_cogs), grossProfit: Math.round(grossProfit), expenses, labour: n(l.labour),
+    auctionGross: n(s.gross), whatnot, whatnotCogs, wholesale: wSales, wholesaleCogs: wCogs, wholesaleDeals: n(w.n), wholesaleNoCost: n(w.no_cost), dealPaymentsIn: n(dp.t),
+    gross: n(s.gross) + wSales + whatnot, fees: n(s.fees), shipping: n(s.shipping), refunds: n(s.refunds), payout: n(s.payout), items: n(s.items), streams: n(s.streams),
+    netSales, cogs: Math.round(n(s.cogs)) + wCogs + whatnotCogs, noCogs: n(s.no_cogs), grossProfit: Math.round(grossProfit), expenses, labour: n(l.labour),
     netProfit: Math.round(grossProfit - expenses - n(l.labour)), byCategory: cats.map(c => ({ category: c.category, total: n(c.total) })),
     stockPaid: n(p.paid), expensesPaidCash: expenses, labourPaid: n(l.paid),
   };
@@ -94,16 +105,25 @@ export async function invoices(where = 'true'): Promise<InvoiceRow[]> {
 export async function stockPosition() {
   const inv = await invoices();
   const received = inv.filter(i => i.status === 'received'), incoming = inv.filter(i => i.status !== 'received');
+  // On hand (blended model): received units not tied to a specific sale, minus items sold through streams and
+  // wholesale deals that weren't linked to a batch. Valued at the blended cost per item.
+  const [x] = await db().unsafe(`select ${BLENDED} b,
+    (select coalesce(sum(items_sold),0) from streams st where not exists (select 1 from stream_stock ss where ss.stream_id = st.id))::bigint s1,
+    (select coalesce(sum(units),0) from wholesale_deals d where status <> 'cancelled' and not exists (select 1 from deal_stock ds where ds.deal_id = d.id))::bigint s2`);
+  const blended = Number(x?.b) || 0;
+  const freeUnits = received.reduce((a, i) => a + i.remaining, 0);
+  const onHandUnits = Math.max(0, freeUnits - Number(x?.s1 || 0) - Number(x?.s2 || 0));
+  const onHandValue = Math.round(onHandUnits * blended);
   return {
-    inv,
-    onHandValue: received.reduce((a, i) => a + i.remainingValue, 0),
-    onHandUnits: received.reduce((a, i) => a + i.remaining, 0),
+    inv, blended,
+    onHandValue,
+    onHandUnits,
     incomingValue: incoming.reduce((a, i) => a + i.total_pence, 0),
     incomingUnits: incoming.reduce((a, i) => a + i.units, 0),
     owed: inv.reduce((a, i) => a + i.owed, 0),
     overdue: inv.filter(i => i.owed > 0 && i.due_date && i.due_date < today()),
     // cash already spent on stock that hasn't been sold yet
-    tiedUp: received.reduce((a, i) => a + i.remainingValue, 0) + incoming.reduce((a, i) => a + Math.min(i.paid, i.total_pence), 0),
+    tiedUp: onHandValue + incoming.reduce((a, i) => a + Math.min(i.paid, i.total_pence), 0),
   };
 }
 
@@ -116,13 +136,14 @@ export async function monthly(months = 12, end = today()) {
   const whs = await sql.unsafe(`with a as (${DEAL_ALLOC})
     select to_char(date,'YYYY-MM') m, sum(total_pence - credit_used_pence)::bigint gross, sum(coalesce(d.cost_pence, a.cost, nullif(d.units,0) * ${BLENDED}, 0))::bigint cogs
     from wholesale_deals d left join a on a.deal_id = d.id where d.status <> 'cancelled' and date >= $1 group by 1`, [start]);
+  const wnm = await sql`select to_char(date,'YYYY-MM') m, sum(amount_pence)::bigint t from platform_payouts where platform = 'whatnot' and date >= ${start} group by 1`;
   const exp = await sql`select to_char(date,'YYYY-MM') m, sum(amount_pence)::bigint t from expenses where date >= ${start} group by 1`;
   const lab = await sql`select to_char(date,'YYYY-MM') m, sum(pay_pence)::bigint t from shifts where date >= ${start} group by 1`;
   const stk = await sql`select to_char(date,'YYYY-MM') m, sum(amount_pence)::bigint t from invoice_payments where date >= ${start} group by 1`;
   const get = (rows: any[], m: string, k = 't') => Number(rows.find(r => r.m === m)?.[k]) || 0;
   return Array.from({ length: months }, (_, i) => {
     const m = addMonths(start, i).slice(0, 7);
-    const wg = get(whs, m, 'gross'), gross = get(sales, m, 'gross') + wg, net = get(sales, m, 'net') + wg, cogs = Math.round(get(sales, m, 'cogs') + get(whs, m, 'cogs')), e = get(exp, m), l = get(lab, m);
+    const wg = get(whs, m, 'gross') + get(wnm, m), gross = get(sales, m, 'gross') + wg, net = get(sales, m, 'net') + wg, cogs = Math.round(get(sales, m, 'cogs') + get(whs, m, 'cogs')), e = get(exp, m), l = get(lab, m);
     return { month: m, label: parse(m + '-01').toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' }), gross, net, costs: cogs + e + l, profit: net - cogs - e - l, stockSpend: get(stk, m) };
   });
 }
@@ -132,7 +153,8 @@ export async function vatStatus(asOf = today()) {
   const from = addDays(addMonths(asOf, -12), 1);
   const [r] = await db()<{ t: number }[]>`select coalesce(sum(gross_pence),0)::bigint t from streams where date between ${from} and ${asOf}`;
   const [w] = await db()<{ t: number }[]>`select coalesce(sum(total_pence - credit_used_pence),0)::bigint t from wholesale_deals where status <> 'cancelled' and date between ${from} and ${asOf}`;
-  const rolling = (Number(r.t) || 0) + (Number(w.t) || 0);
+  const [wn] = await db()<{ t: number }[]>`select coalesce(sum(amount_pence),0)::bigint t from platform_payouts where date between ${from} and ${asOf}`;
+  const rolling = (Number(r.t) || 0) + (Number(w.t) || 0) + (Number(wn.t) || 0);
   const m = await monthly(12, asOf);
   const recent = m.slice(-3).reduce((a, x) => a + x.gross, 0) / 3;
   let projected: string | null = null;

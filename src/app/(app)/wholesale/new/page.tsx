@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
 import { db } from '@/lib/db';
-import { getSettings, creditBalances } from '@/lib/finance';
+import { getSettings, creditBalances, invoices } from '@/lib/finance';
+import { fmtDate } from '@/lib/dates';
 import { gbp } from '@/lib/money';
 import { PageHeader, Card, Field } from '@/components/ui';
 import { Submit } from '@/components/client';
@@ -12,7 +13,9 @@ export default async function NewDeal({ searchParams }: { searchParams: Promise<
   await requireUser('owner');
   const q = await searchParams;
   const customers = await db()`select c.id, c.name, c.business, r.name referrer from customers c left join customers r on r.id = c.referred_by order by c.name`;
-  const [s, bal] = await Promise.all([getSettings(), creditBalances()]);
+  const [s, bal, inv] = await Promise.all([getSettings(), creditBalances(), invoices()]);
+  const incoming = inv.filter(i => i.status !== 'received' && i.remaining > 0);
+  const q2 = q as { type?: string };
   const pre = Number(q.customer) || 0;
   const pc = customers.find((c: any) => c.id === pre);
   const rule = s.referral_mode === 'percent' ? `${Number(s.referral_value)}% of the deal` : gbp(Number(s.referral_value) * 100);
@@ -34,6 +37,19 @@ export default async function NewDeal({ searchParams }: { searchParams: Promise<
               </div>
               <p className="mt-2 text-[12px] text-taupe">Add their full details later on their profile, or <Link href="/customers?new=1" className="underline">create a full profile first</Link>.</p>
             </div>
+          </div>
+        </Card>
+        <Card title="What kind of deal">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border-2 border-line p-4 has-[:checked]:border-ink has-[:checked]:bg-paper"><input type="radio" name="deal_type" value="stock" defaultChecked={q2.type !== 'broker'} className="mt-1 h-5 w-5" />
+              <span><b>Selling our stock</b><span className="block text-[13px] text-ink2">Stock we have in. Its cost uses your blended average unless you link batches.</span></span></label>
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border-2 border-line p-4 has-[:checked]:border-ink has-[:checked]:bg-paper"><input type="radio" name="deal_type" value="broker" defaultChecked={q2.type === 'broker'} className="mt-1 h-5 w-5" />
+              <span><b>Brokering a pre-order</b><span className="block text-[13px] text-ink2">Selling on stock we've ordered but not received, at a margin that helps pay for the rest of the order.</span></span></label>
+          </div>
+          <div className="mt-4 grid gap-3 rounded-xl bg-paper p-4 sm:grid-cols-[minmax(0,1fr)_140px]">
+            <Field label="If brokering: which pre-order"><select name="broker_invoice_id"><option value="">Choose a pre-order…</option>{incoming.map(i => <option key={i.id} value={i.id}>{i.supplier} {i.invoice_no} · {i.remaining} units left · {gbp(Math.round(i.cpu))} each · due {fmtDate(i.expected_date)}</option>)}</select></Field>
+            <Field label="Units sold on"><input name="broker_units" inputMode="numeric" /></Field>
+            {incoming.length === 0 && <p className="text-[13px] text-taupe sm:col-span-2">No pre-orders with units left. Add the pre-order in Stock first.</p>}
           </div>
         </Card>
         <Card title="The deal"><DealFields /></Card>

@@ -10,7 +10,7 @@ import { Submit, ConfirmDelete } from '@/components/client';
 import { Files } from '@/components/Files';
 import { DealEditForm } from '@/components/DealForm';
 import { payBadge } from '@/components/WholesaleBits';
-import { updateDeal, deleteDeal, setDealStatus, addDealPayment, deleteDealPayment, addDealStock, removeDealStock, applyCredit, rewardReferrer } from '../actions';
+import { setDealType, updateDeal, deleteDeal, setDealStatus, addDealPayment, deleteDealPayment, addDealStock, removeDealStock, applyCredit, rewardReferrer } from '../actions';
 
 export default async function DealPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string }> }) {
   await requireUser('owner');
@@ -23,13 +23,13 @@ export default async function DealPage({ params, searchParams }: { params: Promi
   const pays = await sql`select * from deal_payments where deal_id = ${id} order by date`;
   const stock = await sql`select ds.id, ds.units, si.supplier, si.invoice_no, si.description, si.total_pence::numeric / nullif(si.units,0) cpu from deal_stock ds join stock_invoices si on si.id = ds.invoice_id where ds.deal_id = ${id}`;
   const credits = await sql`select rc.*, c.name from referral_credits rc join customers c on c.id = rc.customer_id where rc.deal_id = ${id} order by rc.id`;
-  const inv = (await invoices(`status = 'received'`)).filter(i => i.remaining > 0);
+  const inv = (await invoices()).filter(i => i.remaining > 0 && (i.status === 'received' || (d as any).deal_type === 'broker'));
   const [bal, s] = await Promise.all([creditBalances(), getSettings()]);
   const myCredit = bal.get(d.customer_id) ?? 0;
   const earned = credits.filter((c: any) => c.kind === 'earned');
   return (
     <>
-      <PageHeader title={`${d.invoice_no || 'Deal'} · ${d.customer}`} sub={<>{fmtDate(d.date)} · {d.description} {saved && <Badge tone="good">Saved</Badge>}</>}
+      <PageHeader title={`${d.invoice_no || 'Deal'} · ${d.customer}`} sub={<>{(d as any).deal_type === 'broker' && <Badge tone="dark">Brokered pre-order</Badge>} {fmtDate(d.date)} · {d.description} {saved && <Badge tone="good">Saved</Badge>}</>}
         actions={<><Btn href={`/wholesale/${id}/invoice`} variant="light">Invoice</Btn>
           {d.status === 'agreed' && <form action={setDealStatus.bind(null, id, 'delivered')}><Submit variant="light">Mark delivered</Submit></form>}
           <ConfirmDelete action={deleteDeal.bind(null, id)} label="Delete deal" message="Delete this deal, its payments and any referral credit it created?" /></>} />
@@ -42,7 +42,7 @@ export default async function DealPage({ params, searchParams }: { params: Promi
       <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="space-y-6">
           <Card title="Deal details"><DealEditForm action={updateDeal.bind(null, id)} d={d} /></Card>
-          <Card title="Stock it came from">
+          <Card title={(d as any).deal_type === 'broker' ? 'Pre-order stock brokered' : 'Stock it came from'} actions={<form action={setDealType.bind(null, id, (d as any).deal_type === 'broker' ? 'stock' : 'broker')}><button className="text-[13px] font-bold underline">{(d as any).deal_type === 'broker' ? 'Not brokered' : 'Mark as brokered'}</button></form>}>
             <p className="mb-3 text-sm text-ink2">Link the batches you sold from. Their units come off your stock and their cost becomes this deal's stock cost{d.cost_pence != null && ' (the stock cost typed in the details overrides this)'}.</p>
             {stock.length > 0 && <ul className="mb-4 divide-y divide-line rounded-xl border border-line">{stock.map((a: any) => (
               <li key={a.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm"><span><b>{a.units} units</b> · {a.supplier} {a.invoice_no} <span className="text-taupe">{a.description}</span></span>

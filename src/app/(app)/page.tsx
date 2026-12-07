@@ -25,7 +25,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   ]);
   const upcoming = dl.filter(d => !d.done && d.date >= addDays(t, -14)).slice(0, 6);
   const dueSoon = stock.inv.filter(i => i.owed > 0 && (i.due_date ?? '9999') <= addDays(t, 30)).slice(0, 6);
-  const cashFlow = tt.payout + tt.dealPaymentsIn - tt.stockPaid - tt.expensesPaidCash - tt.labourPaid;
+  const cashFlow = tt.payout + tt.whatnot + tt.dealPaymentsIn - tt.stockPaid - tt.expensesPaidCash - tt.labourPaid;
   const custOwed = (await deals(`d.status <> 'cancelled'`)).reduce((a, d) => a + d.owed, 0);
 
   const tab = (k: string, l: string) => (
@@ -39,7 +39,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <div className="mb-5 flex flex-wrap gap-2">{tab('month', 'This month')}{tab('fy', 'Financial year')}{tab('all', 'All time')}</div>
 
       <Grid>
-        <Stat tone="dark" label="Revenue (gross sales)" value={gbp(tt.gross, { dp: false })} sub={`auctions ${gbp(tt.auctionGross, { dp: false })} · wholesale ${gbp(tt.wholesale, { dp: false })}`} />
+        <Stat tone="dark" label="Revenue (gross sales)" value={gbp(tt.gross, { dp: false })} sub={`TikTok ${gbp(tt.auctionGross, { dp: false })} · Whatnot ${gbp(tt.whatnot, { dp: false })} · wholesale ${gbp(tt.wholesale, { dp: false })}`} />
         <Stat tone={tt.netProfit >= 0 ? 'good' : 'bad'} label="Net profit" value={gbp(tt.netProfit, { dp: false })} sub={`after stock sold, fees, expenses and team pay`} />
         <Stat label="Gross margin" value={pct(tt.grossProfit, tt.gross)} sub={tt.noCogs + tt.wholesaleNoCost ? <span className="text-red">{tt.noCogs + tt.wholesaleNoCost} sale(s) missing stock cost</span> : 'sales minus fees and stock cost'} />
         <Stat label="Total spend" value={gbp(tt.stockPaid + tt.expenses + tt.labour, { dp: false })} sub={`stock ${gbp(tt.stockPaid, { dp: false })} · expenses ${gbp(tt.expenses, { dp: false })} · team ${gbp(tt.labour, { dp: false })}`} />

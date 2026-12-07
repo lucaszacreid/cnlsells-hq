@@ -125,6 +125,12 @@ create table if not exists stock_invoice_lines (
   description text not null default '', qty numeric(12,2) default 0, unit_pence bigint default 0, net_pence bigint default 0,
   vat_pence bigint default 0, is_charge boolean default false, position int default 0);
 
+create table if not exists platform_payouts (
+  id serial primary key, platform text not null, amount_pence bigint not null, date date not null,
+  initiated_at text default '', completed_at text default '', status text default '', ext_key text unique,
+  notes text default '', created_at timestamptz default now());
+alter table wholesale_deals add column if not exists deal_type text not null default 'stock';
+
 create table if not exists deadlines_done (key text primary key, done_at timestamptz default now());
 create table if not exists custom_deadlines (
   id serial primary key, title text not null, date date not null, notes text default '', done boolean default false);

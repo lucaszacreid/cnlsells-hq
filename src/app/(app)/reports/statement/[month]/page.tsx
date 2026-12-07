@@ -59,7 +59,7 @@ export default async function Statement({ params }: { params: Promise<{ month: s
 
         <Section title="Profit and loss">
           <table className="t"><tbody>
-            <L l="Auction sales (TikTok Shop)" v={r.auctionGross} i /><L l="Wholesale sales" v={r.wholesale} i /><L l="Total sales" v={r.gross} b /><L l="TikTok fees & commission" v={r.fees} i n /><L l="Shipping / label costs" v={r.shipping} i n /><L l="Refunds" v={r.refunds} i n />
+            <L l="Auction sales (TikTok Shop)" v={r.auctionGross} i /><L l="Whatnot (payouts, after fees)" v={r.whatnot} i /><L l="Wholesale sales" v={r.wholesale} i /><L l="Total sales" v={r.gross} b /><L l="TikTok fees & commission" v={r.fees} i n /><L l="Shipping / label costs" v={r.shipping} i n /><L l="Refunds" v={r.refunds} i n />
             <L l="Net sales" v={r.netSales} b /><L l="Cost of stock sold" v={r.cogs} i n />
             <L l={`Gross profit (${pct(r.grossProfit, r.gross)})`} v={r.grossProfit} b />
             {r.byCategory.map(c => <L key={c.category} l={c.category} v={c.total} i n />)}
@@ -69,8 +69,8 @@ export default async function Statement({ params }: { params: Promise<{ month: s
 
         <Section title="Cash movement">
           <table className="t"><tbody>
-            <L l="TikTok payouts received" v={payoutsIn} /><L l="Wholesale payments received" v={r.dealPaymentsIn} /><L l="Paid to stock suppliers" v={r.stockPaid} n /><L l="Expenses paid" v={r.expenses} n /><L l="Freelancer pay paid" v={r.labourPaid} n />
-            <L l="Net cash in / (out)" v={payoutsIn + r.dealPaymentsIn - cashOut} b />
+            <L l="TikTok payouts received" v={payoutsIn} /><L l="Whatnot payouts received" v={r.whatnot} /><L l="Wholesale payments received" v={r.dealPaymentsIn} /><L l="Paid to stock suppliers" v={r.stockPaid} n /><L l="Expenses paid" v={r.expenses} n /><L l="Freelancer pay paid" v={r.labourPaid} n />
+            <L l="Net cash in / (out)" v={payoutsIn + r.whatnot + r.dealPaymentsIn - cashOut} b />
           </tbody></table>
         </Section>
 

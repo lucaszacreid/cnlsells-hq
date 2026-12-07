@@ -3,7 +3,10 @@ import { requireUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { gbp, pct } from '@/lib/money';
 import { fmtDate } from '@/lib/dates';
-import { PageHeader, Card, Btn, Badge, Empty } from '@/components/ui';
+import { PageHeader, Card, Btn, Badge, Empty, Field } from '@/components/ui';
+import { Submit, ConfirmDelete } from '@/components/client';
+import { addPayout, deletePayout } from './actions';
+import { today } from '@/lib/dates';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,10 +15,22 @@ export default async function Sales() {
   const rows = await db().unsafe(`
     with a as (select ss.stream_id, sum(ss.units * si.total_pence::numeric / nullif(si.units,0)) cost from stream_stock ss join stock_invoices si on si.id = ss.invoice_id group by 1)
     select st.*, coalesce(st.cogs_pence, a.cost) cogs, st.items_sold * (select sum(total_pence)::numeric / nullif(sum(units),0) from stock_invoices where units > 0) est from streams st left join a on a.stream_id = st.id order by date desc, id desc`);
+  const payouts = await db()`select * from platform_payouts where platform = 'whatnot' order by date desc, id desc`;
+  const [ch] = await db()`select (select coalesce(sum(gross_pence),0) from streams)::bigint tiktok, (select count(*) from streams)::int nstreams,
+    (select coalesce(sum(amount_pence),0) from platform_payouts where platform = 'whatnot')::bigint whatnot,
+    (select coalesce(sum(total_pence - credit_used_pence),0) from wholesale_deals where status <> 'cancelled')::bigint wholesale`;
+  const chTotal = Number(ch.tiktok) + Number(ch.whatnot) + Number(ch.wholesale) || 1;
+  const chans = [['TikTok Shop', Number(ch.tiktok), 'bg-ink', `${ch.nstreams} streams (sales before fees)`], ['Whatnot', Number(ch.whatnot), 'bg-[#e8c400]', `${payouts.length} payouts (after fees)`], ['Wholesale', Number(ch.wholesale), 'bg-taupe', 'direct deals']] as const;
   return (
     <>
       <PageHeader title="Sales & streams" sub="Every live auction with what it made. Stock cost uses your blended average cost per item. Fill in fees and payout from the TikTok settlement so profit is accurate."
-        actions={<><Btn href="/sales/import">Import from TikTok</Btn><Btn href="/sales/new" variant="light">+ New stream</Btn></>} />
+        actions={<><Btn href="/sales/import">Import TikTok / Whatnot</Btn><Btn href="/sales/new" variant="light">+ New stream</Btn></>} />
+      <Card className="mb-6" title="Where your sales come from (all time)">
+        <div className="flex h-5 overflow-hidden rounded-full bg-paper">{chans.map(([n, v, c]) => <div key={n} className={c} style={{ width: `${(v / chTotal) * 100}%` }} title={n} />)}</div>
+        <div className="mt-4 grid gap-4 sm:grid-cols-3">{chans.map(([n, v, c, sub]) => (
+          <div key={n} className="flex items-start gap-3"><i className={`mt-1.5 h-3 w-3 shrink-0 rounded-full ${c}`} /><div><div className="text-sm font-semibold text-taupe">{n}</div><div className="num text-2xl font-extrabold">{gbp(v, { dp: false })}</div><div className="text-[12px] text-ink2">{sub} · {Math.round((v / chTotal) * 100)}%</div></div></div>))}</div>
+      </Card>
+      <h2 className="mb-3 text-xl font-extrabold">TikTok streams</h2>
       <Card>
         {rows.length === 0 ? <Empty>No streams yet. <Link href="/sales/import" className="font-bold underline">Paste your TikTok LIVE export</Link>, add one by hand, or run Pick &amp; Pack and press "Save to sales".</Empty> : (
           <div className="overflow-x-auto"><table className="t">
@@ -38,6 +53,24 @@ export default async function Sales() {
             })}</tbody>
           </table></div>
         )}
+      </Card>
+      <h2 className="mb-3 mt-8 text-xl font-extrabold">Whatnot payouts</h2>
+      <Card>
+        <form action={addPayout} className="mb-4 flex flex-wrap items-end gap-3">
+          <input type="hidden" name="platform" value="whatnot" />
+          <Field label="Amount £"><input name="amount" inputMode="decimal" required className="!w-32" /></Field>
+          <Field label="Date"><input type="date" name="date" defaultValue={today()} required /></Field>
+          <Field label="Note" className="min-w-40 flex-1"><input name="notes" /></Field>
+          <Submit variant="light">Add one</Submit>
+          <Btn href="/sales/import" variant="light">Paste payout list</Btn>
+        </form>
+        {payouts.length === 0 ? <Empty>No Whatnot payouts yet. Copy your payout list from Whatnot and paste it on the import page.</Empty> : (
+          <div className="overflow-x-auto"><table className="t">
+            <thead><tr><th>Paid out</th><th>Arrived in bank</th><th className="r">Amount</th><th>Status</th><th></th></tr></thead>
+            <tbody>{payouts.map((p: any) => <tr key={p.id}><td className="whitespace-nowrap font-bold">{fmtDate(p.date)} <span className="font-normal text-taupe">{String(p.initiated_at).slice(11)}</span></td><td>{p.completed_at || '—'}</td><td className="r font-bold">{gbp(Number(p.amount_pence))}</td><td>{p.status}{p.notes && <span className="text-taupe"> · {p.notes}</span>}</td>
+              <td><ConfirmDelete label="×" message="Delete this payout?" action={deletePayout.bind(null, p.id)} /></td></tr>)}</tbody>
+          </table></div>)}
+        <p className="mt-3 text-[12px] text-taupe">Payouts are what reached your bank after Whatnot's fees, so they count as Whatnot income. Stock cost for Whatnot sales is estimated from your TikTok ratio of stock cost to sales.</p>
       </Card>
     </>
   );
