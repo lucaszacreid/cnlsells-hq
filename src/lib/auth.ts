@@ -5,7 +5,13 @@ import { SignJWT, jwtVerify } from 'jose';
 import { db } from './db';
 
 const COOKIE = 'cnl_session';
-const key = () => new TextEncoder().encode(process.env.SESSION_SECRET || 'dev-only-secret-change-me-dev-only-secret');
+import { createHash } from 'node:crypto';
+// Signs login sessions. Uses SESSION_SECRET if set; otherwise a key derived from the (secret) database URL,
+// so the app is secure out of the box on Vercel without extra setup.
+const key = () => {
+  const s = process.env.SESSION_SECRET || createHash('sha256').update('cnl-session:' + (process.env.DATABASE_URL || process.env.POSTGRES_URL || '')).digest('hex');
+  return new TextEncoder().encode(s);
+};
 
 export type User = { id: number; email: string; name: string; role: 'owner' | 'staff' };
 

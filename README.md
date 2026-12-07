@@ -20,7 +20,7 @@ Stock, sales, accounts, team hours, forecasting, UK deadlines and Pick & Pack fo
 1. **Import the repo:** in Vercel, go to Add New → Project → import `cnlsells-hq` from GitHub. Don't deploy yet if it asks; continue to step 2 first (a deploy without a database just skips migrations).
 2. **Database:** open the project's **Storage** tab, then Create → **Neon** (Postgres). Connect it to all environments. This adds `DATABASE_URL`.
 3. **File uploads:** in **Storage**, go to Create → **Blob**. Connect it to the project. This adds `BLOB_READ_WRITE_TOKEN`.
-4. **Session secret:** in **Settings → Environment Variables**, add `SESSION_SECRET` set to a long random string (e.g. from https://generate-secret.vercel.app/64).
+4. *(Optional)* **Session secret:** sessions are signed with a key derived from the database URL. To use your own, add `SESSION_SECRET` (a long random string) in Settings → Environment Variables.
 5. **Redeploy** (Deployments → ⋯ → Redeploy). The build creates all database tables automatically.
 6. Open the site. The first visit asks you to create the **owner** login. Then fill in Settings with your company number, incorporation date, year end and confirmation statement date from Companies House.
 
