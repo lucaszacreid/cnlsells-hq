@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Auction Pick &amp; Pack</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain, fast, warehouse-floor; usable with one hand while sorting
+   IDEA: a thermal shipping label — black on white, thick rules, one huge number
+   PICTURE: the drop zone, then the giant "where does it go?" answer
+   COLOUR and TYPE: kraft-cardboard band, label white, ink black, red for problems; Archivo 900 numerals
+   LAYOUT: one calm column; drop → summary → how-to → lookup → downloads → parcel list */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141210);--ink:light-dark(#111,#f2ede6);--mut:light-dark(#5c5650,#b3aaa0);--kraft:light-dark(#b7af9b,#3a3320);--line:light-dark(#111,#e9e2d8);--soft:light-dark(#f4efe8,#201c18);--red:light-dark(#c8102e,#ff6b7d);--blue:light-dark(#1c4fd8,#8fb0ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}.wrap{max-width:1100px;margin:0 auto}
+header.band{background:var(--kraft)}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;font-weight:900;text-wrap:balance}
+header p{margin:0;max-width:64ch}
+h2{font-size:22px;margin:28px 0 10px;font-weight:800}
+.mut{color:var(--mut);font-size:14px}
+.drop{border:3px dashed var(--line);border-radius:12px;padding:clamp(24px,5vw,48px);text-align:center;cursor:pointer;font-weight:700;font-size:18px}
+.drop.hot{background:var(--soft)}
+.bar{height:10px;border:2px solid var(--line);border-radius:6px;margin-top:12px;overflow:hidden;display:none}.bar i{display:block;height:100%;background:var(--ink);width:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{border:2px solid var(--line);border-radius:8px;padding:10px 12px;font-size:14px}.stat b{display:block;font-size:32px;font-weight:900;line-height:1.05}
+.stat.r{border-color:var(--red);color:var(--red)}
+.steps{counter-reset:s;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;padding:0;margin:0;list-style:none}
+.steps li{counter-increment:s;background:var(--soft);border-radius:8px;padding:12px 14px 12px 52px;position:relative;font-size:15px}
+.steps li::before{content:counter(s);position:absolute;left:12px;top:10px;width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:900}
+.look{border:3px solid var(--line);border-radius:12px;padding:clamp(16px,2.5vw,24px);display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:clamp(16px,3vw,32px);align-items:center}
+.ans{font-weight:900;font-size:clamp(64px,12vw,130px);line-height:.9;letter-spacing:-.03em;white-space:nowrap}
+.ans.r{color:var(--red);font-size:clamp(36px,6vw,64px)}
+.ansd{font-weight:600;margin-top:8px}
+label{display:block;font-weight:600;font-size:14px;margin:0 0 4px}
+input,select{font:16px Archivo,sans-serif;width:100%;min-height:48px;padding:8px 12px;border:2px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+#lot{font-size:32px;font-weight:900;min-height:64px}
+input:focus,button:focus-visible,.drop:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+.btn{font:700 16px Archivo,sans-serif;min-height:44px;padding:8px 16px;border-radius:8px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.btn.pri{background:var(--ink);color:var(--bg)}.btn:disabled{opacity:.45;cursor:wait}
+.miss{color:var(--red);font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid color-mix(in srgb,var(--line) 25%,transparent);vertical-align:top}
+th{border-bottom:2px solid var(--line);font-size:13px}
+td.n{font-weight:900;white-space:nowrap}tr.done td{opacity:.4}
+tbody tr{cursor:pointer}
+.box{width:22px;height:22px;border:2px solid var(--line);border-radius:4px;display:inline-block;vertical-align:middle}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:600;display:none;z-index:10;max-width:90vw}
+#out{display:none}
+.scroll{overflow-x:auto}
+@media(max-width:600px){.look{grid-template-columns:1fr}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;white-space:normal;color:var(--mut);font-weight:400}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.ans{transition:transform .15s}.ans.pop{transform:scale(1.06)}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+<header class="band" id="hdr"><div class="wrap">
+<h1>Auction pick &amp; pack</h1>
+<p>Drop in the label PDF from TikTok Shop. You get the labels back sorted and numbered, a sort sheet, and a split for every person packing. The file is read in this browser and never uploaded.</p>
+</div></header>
+
+<main class="band"><div class="wrap">
+<div class="drop" id="drop" tabindex="0" role="button">Drop the shipping label PDF here, or click to choose it<br><span class="mut" id="fname">The "Shipping label + Packing slip" PDF you print from Seller Center</span></div>
+<input type="file" id="file" accept="application/pdf,.pdf" hidden>
+<div class="bar" id="bar"><i></i></div>
+<p class="mut" id="status"></p>
+
+<div id="out">
+<h2 id="sumT">Summary</h2>
+<div class="grid" id="stats"></div>
+<p id="missP"></p>
+<div class="row" style="margin-top:8px"><button class="btn pri" id="saveSales" type="button">Save this stream to Sales</button><span class="mut" id="saveNote"></span></div>
+
+<h2>How to pack it</h2>
+<ol class="steps">
+<li><b>Print the sorted labels.</b> They come in two stacks with a divider page: <b>A</b> multi-item parcels (P1, P2…) and <b>B</b> single items in number order.</li>
+<li><b>Lay out stack A</b> in order, one spot per label (a tray, bag or patch of table). These are your drop spots.</li>
+<li><b>Go through the bins from #1 upwards.</b> Look each number up below or on the sort sheet. Multi items go to their P spot. Singles: take the top label off stack B, pack and stick it right away.</li>
+<li><b>Pack each P spot</b> with its label. The packing slip lists every lot so you can tick them off. "No label" numbers stay in the bin.</li>
+</ol>
+
+<h2>Where does it go?</h2>
+<div class="look">
+<div><label for="lot">Type the lot number</label><input id="lot" inputmode="numeric" autocomplete="off" placeholder="e.g. 153"></div>
+<div><div class="ans" id="ans">—</div><div class="ansd" id="ansd">The parcel it belongs to shows here.</div></div>
+</div>
+
+<h2>Downloads</h2>
+<div class="row">
+<div style="flex:0 1 170px"><label for="people">People working</label><input id="people" type="number" min="1" max="12" value="1"></div>
+<div style="flex:0 1 170px"><label for="binsz">Items per bin</label><input id="binsz" type="number" min="1" value="10"></div>
+</div>
+<p class="mut" id="splitInfo"></p>
+<div class="row" id="dls"></div>
+<p class="mut" id="dlNote"></p>
+
+<h2>Parcels <span class="mut" id="doneN"></span></h2>
+<p class="mut">Tap a parcel to tick it off when it's packed. Ticks are saved on this device only.</p>
+<div class="scroll"><table class="stack" id="pt"><thead><tr><th></th><th>Parcel</th><th>Lots</th><th>Items</th><th>Buyer</th><th>Order ID</th></tr></thead><tbody></tbody></table></div>
+</div>
+</div></main>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script>
+if(window.self!==window.top){document.getElementById('hdr').style.display='none'}
+{
+const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const asc=s=>String(s??'').replace(/[^\x20-\x7E]/g,'').trim();
+const toast=t=>{const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2600)};
+let BYTES=null,G=[],R=null,DL=null,FKEY='',done={};
+const opt={people:1,bin:10};
+try{Object.assign(opt,JSON.parse(localStorage.getItem('pp.opt')||'{}'))}catch(e){}
+$('#people').value=opt.people;$('#binsz').value=opt.bin;
+const saveOpt=()=>{try{localStorage.setItem('pp.opt',JSON.stringify(opt))}catch(e){}};
+const binOf=n=>{const b=opt.bin,a=Math.floor((n-1)/b)*b+1;return a+'–'+(a+b-1)};
+const binA=n=>binOf(n).replace('–','-');
+if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+/* ---------- reading the PDF ---------- */
+const drop=$('#drop');drop.onclick=()=>$('#file').click();drop.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#file').click()}};
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('hot')};drop.ondragleave=()=>drop.classList.remove('hot');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('hot');const f=e.dataTransfer.files[0];f&&load(f)};
+$('#file').onchange=()=>{const f=$('#file').files[0];f&&load(f)};
+const prog=(p,t)=>{$('#bar').style.display='block';$('#bar i').style.width=Math.round(p*100)+'%';$('#status').textContent=t};
+
+async function blank(page){ // largest empty horizontal band, in points from the top
+  const sc=1.25,vp=page.getViewport({scale:sc}),c=document.createElement('canvas');c.width=Math.ceil(vp.width);c.height=Math.ceil(vp.height);
+  const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);await page.render({canvasContext:ctx,viewport:vp}).promise;
+  const W=c.width,H=c.height,d=ctx.getImageData(0,0,W,H).data,x0=Math.floor(W*.07),x1=Math.ceil(W*.93);
+  let best={a:0,b:0},s=-1;
+  for(let y=Math.floor(H*.03);y<=Math.ceil(H*.97);y++){let k=0;if(y<H)for(let x=x0;x<x1;x+=1){const i=(y*W+x)*4;if(d[i]+d[i+1]+d[i+2]<480&&++k>1)break}
+    const isB=y<H&&k<=1;if(isB&&s<0)s=y;if(!isB&&s>=0){if(y-s>best.b-best.a)best={a:s,b:y};s=-1}}
+  if(s>=0){const y=Math.ceil(H*.97);if(y-s>best.b-best.a)best={a:s,b:y}}
+  return{top:best.a/sc,bot:best.b/sc,h:(best.b-best.a)/sc,x0:x0/sc,x1:x1/sc}}
+
+function lines(items){const L=[];for(const it of items){let l=L.find(l=>Math.abs(l.y-it.y)<2.5);if(!l){l={y:it.y,its:[]};L.push(l)}l.its.push(it)}L.sort((a,b)=>b.y-a.y);L.forEach(l=>l.its.sort((a,b)=>a.x-b.x));return L}
+function parseSlip(pages){let hdr=null;const rows=[];let text='';
+  for(const p of pages){text+=' '+p.text;
+    for(const l of lines(p.items)){const t=l.its.map(i=>i.s).join(' ');
+      if(/\bSKU\b/.test(t)&&/Qty/i.test(t)){const f=n=>l.its.find(i=>new RegExp('^'+n+'$','i').test(i.s.trim()));hdr={sku:f('SKU')?.x,ss:f('Seller SKU')?.x,qty:f('Qty')?.x,price:f('Unit price')?.x};continue}
+      if(!hdr||hdr.sku==null)continue;const pr=l.its.find(i=>/^[£$€]\s?\d/.test(i.s.trim()));if(!pr)continue;
+      const near=x=>x==null?null:l.its.reduce((b,i)=>Math.abs(i.x-x)<Math.abs((b?.x??1e9)-x)?i:b,null);
+      const sk=near(hdr.sku),ss=near(hdr.ss),q=near(hdr.qty);
+      rows.push({sku:(sk&&Math.abs(sk.x-hdr.sku)<40?sk.s:'').trim(),ss:(ss&&Math.abs(ss.x-hdr.ss)<40?ss.s:'').trim(),qty:parseInt(q?.s)||1,price:parseFloat(pr.s.replace(/[^\d.]/g,''))||0})}}
+  const m=(re)=>(text.match(re)||[])[1]||'';
+  return{rows,created:m(/Created Time:\s*(\d{2}\/\d{2}\/\d{4})/),orderId:m(/Order ID:\s*(\d+)/),buyer:m(/Buyer ID:\s*(\S+)/),nick:m(/NickName:\s*(.+?)(?:\s{2,}|Order ID|Product Name|$)/).trim(),tracking:m(/Tracking number:\s*([A-Z0-9]+)/)}}
+
+async function load(f){
+  if(!window.pdfjsLib||!window.PDFLib){toast('The PDF reader didn\'t load. Check your connection and reload.');return}
+  $('#fname').textContent=f.name;$('#out').style.display='none';FKEY='pp.done.'+f.name+f.size;
+  try{done=JSON.parse(localStorage.getItem(FKEY)||'{}')}catch(e){done={}}
+  try{
+    BYTES=new Uint8Array(await f.arrayBuffer());const doc=await pdfjsLib.getDocument({data:BYTES.slice()}).promise,N=doc.numPages,P=[];
+    for(let i=1;i<=N;i++){const pg=await doc.getPage(i),tc=await pg.getTextContent();const items=tc.items.filter(t=>t.str&&t.str.trim()).map(t=>({s:t.str,x:t.transform[4],y:t.transform[5]}));
+      const text=items.map(t=>t.s).join(' ');P.push({i:i-1,pg,items,text,slip:/Order ID|Packing List|Product Name/i.test(text)});if(i%10===0)prog(i/N*.4,`Reading page ${i} of ${N}…`)}
+    G=[];let cur=null;
+    for(const p of P){if(!p.slip){cur={label:p,slips:[]};G.push(cur)}else{if(!cur){cur={label:null,slips:[]};G.push(cur)}cur.slips.push(p)}}
+    G=G.filter(g=>g.slips.length||g.label);
+    for(let k=0;k<G.length;k++){const g=G[k];Object.assign(g,parseSlip(g.slips));
+      g.lots=[];g.other=[];for(const r of g.rows){const v=/^\d+$/.test(r.sku)?r.sku:/^\d+$/.test(r.ss)?r.ss:'';for(let q=0;q<r.qty;q++)v?g.lots.push(+v):g.other.push(r.sku||r.ss||'?')}
+      g.lots.sort((a,b)=>a-b);
+      if(g.label)g.bl=await blank(g.label.pg);if(g.slips.length)g.bs=await blank(g.slips.at(-1).pg);
+      if(k%5===0)prog(.4+k/G.length*.6,`Checking label ${k+1} of ${G.length}…`)}
+    prog(1,`Read ${N} pages.`);setTimeout(()=>$('#bar').style.display='none',600);compute();
+  }catch(e){console.error(e);$('#status').textContent='Couldn\'t read that PDF. Is it the label + packing slip file from TikTok Shop?';$('#bar').style.display='none'}}
+
+/* ---------- working it out ---------- */
+function compute(){
+  const withLots=G.filter(g=>g.lots.length),noLots=G.filter(g=>!g.lots.length);
+  const multis=withLots.filter(g=>g.lots.length>1).sort((a,b)=>a.lots[0]-b.lots[0]);
+  const singles=withLots.filter(g=>g.lots.length===1).sort((a,b)=>a.lots[0]-b.lots[0]);
+  multis.forEach((g,i)=>{g.code='P'+(i+1);g.multi=true});singles.forEach(g=>{g.code='#'+g.lots[0];g.multi=false});
+  noLots.forEach((g,i)=>{g.code='X'+(i+1);g.multi=false});
+  const lot=new Map(),dup=new Set();for(const g of withLots)g.lots.forEach((n,i)=>{if(lot.has(n))dup.add(n);lot.set(n,{g,i})});
+  const max=Math.max(0,...lot.keys()),miss=[];for(let n=1;n<=max;n++)if(!lot.has(n))miss.push(n);
+  R={multis,singles,noLots,lot,dup:[...dup],max,miss,items:[...lot.keys()].length};render()}
+function split(){const n=Math.max(1,Math.min(12,opt.people|0)),b=opt.bin,ppl=[];
+  // lot ranges for sorting (aligned to bins), balanced by number of labelled items
+  const tot=R.items,edges=[0];let acc=0,want=tot/n;
+  for(let s=1;s<=R.max&&edges.length<n;s+=b){for(let x=s;x<s+b;x++)if(R.lot.has(x))acc++;if(acc>=want*edges.length)edges.push(s+b-1)}
+  while(edges.length<n)edges.push(R.max);edges.push(R.max);
+  // multi parcels balanced by item count
+  const mt=R.multis.reduce((a,g)=>a+g.lots.length,0);let m=0,ci=0;const mp=Array.from({length:n},()=>[]);
+  for(const g of R.multis){if(m>=mt/n*(ci+1)&&ci<n-1)ci++;mp[ci].push(g);m+=g.lots.length}
+  for(let i=0;i<n;i++){const from=edges[i]+1,to=edges[i+1];if(from>to&&!mp[i].length)continue;
+    ppl.push({name:n>1?'Person '+String.fromCharCode(65+i):'Everything',from,to,singles:R.singles.filter(g=>g.lots[0]>=from&&g.lots[0]<=to),multis:mp[i]})}
+  if(R.noLots.length)ppl[0].singles=ppl[0].singles.concat(R.noLots);return ppl}
+
+/* ---------- screen ---------- */
+function render(){
+  const tot=R.multis.length+R.singles.length+R.noLots.length;$('#out').style.display='block';
+  $('#stats').innerHTML=`<div class="stat"><b>${tot}</b>parcels</div><div class="stat"><b>${R.items}</b>items</div><div class="stat"><b>${R.multis.length}</b>multi-item parcels (stack A)</div><div class="stat"><b>${R.singles.length}</b>single items (stack B)</div><div class="stat"><b>#${R.max}</b>highest number</div><div class="stat ${R.miss.length?'r':''}"><b>${R.miss.length}</b>numbers with no label</div>`;
+  let mp=R.miss.length?`<span class="miss">No label: #${R.miss.join(', #')}.</span> These were cancelled or not paid. Leave them in their bins.`:'Every number from #1 to #'+R.max+' has a label.';
+  if(R.dup.length)mp+=` <span class="miss">Warning: #${R.dup.join(', #')} appear on more than one order. Check these by hand.</span>`;
+  if(R.noLots.length)mp+=` <span class="miss">${R.noLots.length} parcel(s) had no numbered SKU and are at the end of the file as X1, X2…</span>`;
+  $('#missP').innerHTML=mp;const gross=G.reduce((a,g)=>a+g.rows.reduce((b,r)=>b+r.price*r.qty,0),0);R.gross=gross;$('#saveNote').textContent=` Gross sales £${gross.toFixed(2)} from ${R.items} items on the packing slips.`;renderSplit();renderTable();lookup()}
+function renderSplit(){const ppl=split();
+  $('#splitInfo').textContent=ppl.length>1?ppl.map(p=>`${p.name}: sorts bins with #${p.from}–#${p.to}, then packs ${p.multis.length?p.multis[0].code+'–'+p.multis.at(-1).code:'no multi parcels'}`).join(' · '):'One person: one label file and one sort sheet.';
+  $('#dls').innerHTML=`<button class="btn pri" data-d="all" type="button">Sorted labels (all)</button><button class="btn" data-d="sheet" type="button">Sort sheet</button>`+(ppl.length>1?ppl.map((p,i)=>`<button class="btn" data-d="p${i}" type="button">${esc(p.name)} labels</button>`).join(''):'');
+  $('#dlNote').textContent=DL?'':'Downloads only work when this page is open in Claude. You can still use the lookup and parcel list here.'}
+function renderTable(){const all=[...R.multis,...R.singles,...R.noLots],d=all.filter(g=>done[g.orderId]).length;$('#doneN').textContent=`${d} of ${all.length} packed`;
+  $('#pt tbody').innerHTML=all.map(g=>`<tr data-o="${esc(g.orderId)}" class="${done[g.orderId]?'done':''}"><td>${done[g.orderId]?'✔':'<span class="box"></span>'}</td><td class="n">${esc(g.code)}</td><td>${g.lots.length?'#'+g.lots.join(', #'):esc(g.other.join(', '))}</td><td>${g.lots.length+g.other.length}</td><td>${esc(g.buyer)}<br><span class="mut">${esc(g.nick)}</span></td><td>…${esc(g.orderId.slice(-6))}</td></tr>`).join('')}
+$('#pt').onclick=e=>{const tr=e.target.closest('tr[data-o]');if(!tr)return;const o=tr.dataset.o;done[o]?delete done[o]:done[o]=1;try{localStorage.setItem(FKEY,JSON.stringify(done))}catch(x){}renderTable()};
+function lookup(){const v=parseInt($('#lot').value),a=$('#ans'),d=$('#ansd');a.classList.remove('r');
+  if(!R||!v){a.textContent='—';d.textContent='The parcel it belongs to shows here.';return}
+  const h=R.lot.get(v);
+  if(!h){a.textContent=v>R.max?'Not sold':'No label';a.classList.add('r');d.textContent=v>R.max?`The highest number in this file is #${R.max}.`:`#${v} was cancelled or not paid. Leave it in the bin.`;return}
+  const g=h.g;a.textContent=g.multi?g.code:'Pack now';
+  d.textContent=g.multi?`Item ${h.i+1} of ${g.lots.length} for ${g.buyer} — #${g.lots.join(', #')}`:`Single item for ${g.buyer}. Its label is next on stack B.`;
+  a.classList.add('pop');setTimeout(()=>a.classList.remove('pop'),150)}
+$('#lot').oninput=lookup;
+$('#lot').onkeydown=e=>{if(e.key==='Enter'){$('#lot').select()}};
+$('#people').onchange=()=>{opt.people=Math.max(1,Math.min(12,parseInt($('#people').value)||1));$('#people').value=opt.people;saveOpt();R&&renderSplit()};
+$('#binsz').onchange=()=>{opt.bin=Math.max(1,parseInt($('#binsz').value)||10);$('#binsz').value=opt.bin;saveOpt();R&&renderSplit()};
+
+$('#saveSales').onclick=()=>{if(!R)return;const c=(G.find(g=>g.created)||{}).created||'';const d=c?c.split('/').reverse().join('-'):new Date().toISOString().slice(0,10);
+  window.parent.postMessage({type:'cnl-stream',date:d,title:'Live auction '+(c||''),items:R.items,parcels:R.multis.length+R.singles.length+R.noLots.length,grossPence:Math.round(R.gross*100)},location.origin);
+  $('#saveSales').disabled=true;$('#saveSales').textContent='Saving…'};
+window.addEventListener('message',e=>{if(e.origin!==location.origin||!e.data||e.data.type!=='cnl-saved')return;$('#saveSales').textContent=e.data.ok?'Saved to Sales ✓':'Could not save';$('#saveNote').textContent=e.data.ok?' Add TikTok fees and payout on the Sales page when the settlement arrives.':' '+(e.data.error||'')});
+/* ---------- building PDFs ---------- */
+async function labelsPdf(p,title){
+  const {PDFDocument,StandardFonts,rgb}=PDFLib,src=await PDFDocument.load(BYTES),out=await PDFDocument.create(),B=await out.embedFont(StandardFonts.HelveticaBold),H=await out.embedFont(StandardFonts.Helvetica);
+  const k=rgb(0,0,0),w=rgb(1,1,1);
+  const first=G.find(g=>g.label)?.label?.i??0,sz=src.getPage(first).getSize();
+  const divider=(big,lines)=>{const pg=out.addPage([sz.width,sz.height]);pg.drawRectangle({x:0,y:0,width:sz.width,height:sz.height,color:k});
+    pg.drawText(big,{x:24,y:sz.height-110,size:72,font:B,color:w});lines.forEach((t,i)=>pg.drawText(asc(t),{x:24,y:sz.height-150-i*20,size:14,font:i?H:B,color:w}))};
+  const fit=(t,f,s,maxW)=>{t=asc(t);if(f.widthOfTextAtSize(t,s)<=maxW)return t;while(t.length&&f.widthOfTextAtSize(t+'...',s)>maxW)t=t.slice(0,-1);return t+'...'};
+  async function addGroup(g){
+    const idx=[...(g.label?[g.label.i]:[]),...g.slips.map(s=>s.i)],pages=await out.copyPages(src,idx);pages.forEach(pg=>out.addPage(pg));
+    const n=g.lots.length+g.other.length,tag=g.code,sub=g.multi?`${n} items  ${g.lots.map(x=>'#'+x).join(' ')}`:(g.lots.length?'single item':'check by hand');
+    if(g.label&&g.bl&&g.bl.h>=12){const pg=pages[0],mb=pg.getMediaBox(),h=Math.min(g.bl.h-4,30),y=mb.y+mb.height-g.bl.top-2-h-(g.bl.h-4-h)/2,x=mb.x+g.bl.x0,s=h*.72;
+      const tw=B.widthOfTextAtSize(asc(tag),s)+14;pg.drawRectangle({x,y,width:tw,height:h,color:k});pg.drawText(asc(tag),{x:x+7,y:y+h*.22,size:s,font:B,color:w});
+      const maxW=g.bl.x1-g.bl.x0-tw-8,toks=g.multi?[`${n} items:`,...g.lots.map(l=>'#'+l)]:g.lots.length?['single item:','#'+g.lots[0]]:[asc(sub)];
+      const head=[asc(g.buyer)||asc(g.nick),g.orderId?'Order '+g.orderId:''].filter(Boolean);
+      const wrap=sz=>{const L=[''];for(const t of head){const c=L[0]?L[0]+'   '+t:t;if(B.widthOfTextAtSize(c,sz)<=maxW)L[0]=c;else L.push(t)}L.push('');for(const t of toks){const c=L.at(-1)?L.at(-1)+'  '+t:t;if(B.widthOfTextAtSize(c,sz)<=maxW)L[L.length-1]=c;else L.push(t)}return L};
+      let sz=12,L=wrap(sz);while(sz>4.5&&L.length*sz*1.12>h){sz-=.25;L=wrap(sz)}
+      const bh=L.length*sz*1.12,y0=y+h/2+bh/2-sz*.92;L.forEach((t,i)=>pg.drawText(t,{x:x+tw+6,y:y0-i*sz*1.12,size:sz,font:B,color:k}))}
+    if(g.slips.length&&g.bs&&g.bs.h>=40){const pg=pages.at(-1),mb=pg.getMediaBox(),top=mb.y+mb.height-g.bs.top-6,x=mb.x+g.bs.x0,W=g.bs.x1-g.bs.x0,ah=g.bs.h-12;
+      const ts=Math.min(40,ah*.45);pg.drawRectangle({x,y:top-ts*1.2,width:B.widthOfTextAtSize(asc(tag),ts)+16,height:ts*1.2,color:k});pg.drawText(asc(tag),{x:x+8,y:top-ts*.95,size:ts,font:B,color:w});
+      pg.drawText(g.multi?`${n} items - tick each one`:'single item',{x:x+B.widthOfTextAtSize(asc(tag),ts)+26,y:top-ts*.75,size:12,font:B,color:k});
+      if(g.multi){const fs=10,lh=15,cw=64,cols=Math.max(1,Math.floor(W/cw)),y0=top-ts*1.2-16,rowsFit=Math.floor((y0-(top-ah))/lh);
+        if(rowsFit>=1&&Math.ceil(g.lots.length/cols)<=rowsFit)g.lots.forEach((l,i)=>{const cx=x+(i%cols)*cw,cy=y0-Math.floor(i/cols)*lh;pg.drawRectangle({x:cx,y:cy-2,width:9,height:9,borderColor:k,borderWidth:1});pg.drawText('#'+l,{x:cx+13,y:cy-1,size:fs,font:B,color:k})})}}}
+  if(p.multis.length){divider('A',[`Multi-item parcels ${p.multis[0].code} to ${p.multis.at(-1).code}`,`${p.multis.length} parcels - lay these out in order`,'as drop spots before sorting']);for(const g of p.multis)await addGroup(g)}
+  if(p.singles.length){divider('B',[`Single items #${p.singles[0].lots[0]??''} to #${p.singles.filter(g=>g.lots.length).at(-1)?.lots[0]??''}`,`${p.singles.length} labels in bin order`,'pack and stick as you reach each one']);for(const g of p.singles)await addGroup(g)}
+  return out.save()}
+async function sheetPdf(ppl){
+  const {PDFDocument,StandardFonts,rgb}=PDFLib,out=await PDFDocument.create(),B=await out.embedFont(StandardFonts.HelveticaBold),H=await out.embedFont(StandardFonts.Helvetica),k=rgb(0,0,0),red=rgb(.78,.06,.18),gr=rgb(.45,.45,.45);
+  const A4=[595,842],M=36,colW=(A4[0]-M*2-16)/2,lh=13.2;
+  for(const p of ppl){const rows=[];for(let n=p.from;n<=p.to;n++){const h=R.lot.get(n);rows.push(h?{n,to:h.g.multi?h.g.code:'PACK NOW',who:h.g.buyer,c:h.g.multi?k:gr}:{n,to:'NO LABEL',who:'leave in bin',c:red})}
+    const per=Math.floor((A4[1]-M*2-46)/lh)*2;let pg=null;
+    for(let i=0;i<rows.length;i++){const j=i%per;if(!j){pg=out.addPage(A4);pg.drawText(asc(`Sort sheet - ${p.name} - lots #${p.from} to #${p.to}`),{x:M,y:A4[1]-M-14,size:15,font:B,color:k});pg.drawText('Multi items go to their P spot. PACK NOW = single item, use the next label on stack B.',{x:M,y:A4[1]-M-30,size:9,font:H,color:k})}
+      const col=j>=per/2?1:0,r=j%(per/2),x=M+col*(colW+16),y=A4[1]-M-52-r*lh,o=rows[i];
+      if(o.n%opt.bin===1&&r)pg.drawLine({start:{x,y:y+lh-3},end:{x:x+colW,y:y+lh-3},thickness:.6,color:gr});
+      pg.drawText('#'+o.n,{x,y,size:10,font:B,color:k});pg.drawText(binA(o.n),{x:x+40,y,size:7.5,font:H,color:gr});pg.drawText(asc(o.to),{x:x+82,y,size:10,font:B,color:o.c});
+      let who=asc(o.who);while(who&&H.widthOfTextAtSize(who,8.5)>colW-150)who=who.slice(0,-1);pg.drawText(who,{x:x+150,y,size:8.5,font:H,color:gr})}}
+  return out.save()}
+const stamp=()=>new Date().toISOString().slice(0,10);
+$('#dls').onclick=async e=>{const b=e.target.closest('[data-d]');if(!b||!R)return;if(!DL){toast('Downloads only work when this page is open in Claude.');return}
+  const d=b.dataset.d,ppl=split(),btns=[...document.querySelectorAll('#dls button')];btns.forEach(x=>x.disabled=true);const old=b.textContent;b.textContent='Building…';
+  try{let bytes,name;
+    if(d==='all'){bytes=await labelsPdf({multis:R.multis,singles:[...R.singles,...R.noLots]});name=`sorted-labels-${stamp()}.pdf`}
+    else if(d==='sheet'){bytes=await sheetPdf(ppl);name=`sort-sheet-${stamp()}.pdf`}
+    else{const p=ppl[+d.slice(1)];bytes=await labelsPdf(p);name=`${p.name.toLowerCase().replace(' ','-')}-labels-${stamp()}.pdf`}
+    await DL.save({filename:name,data:new Blob([bytes])})}
+  catch(x){toast(x&&x.code==='declined'?'Download cancelled':'Couldn\'t make that file: '+(x?.message||x))}
+  finally{btns.forEach(x=>x.disabled=false);b.textContent=old}};
+DL={save:async({filename,data})=>{const u=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}};
+}
+</script>
+</body>
+</html>

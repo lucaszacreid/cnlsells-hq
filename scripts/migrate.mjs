@@ -1,0 +1,84 @@
+// Creates/updates the database tables. Safe to run on every deploy (idempotent).
+import postgres from 'postgres';
+
+const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+if (!url) {
+  console.log('[migrate] No DATABASE_URL set - skipping migrations.');
+  process.exit(0);
+}
+const local = /localhost|127\.0\.0\.1/.test(url);
+const sql = postgres(url, { ssl: local ? false : 'require', max: 1, prepare: false, onnotice: () => {} });
+
+const statements = `
+create table if not exists users (
+  id serial primary key, email text unique not null, name text not null,
+  password_hash text not null, role text not null default 'staff', created_at timestamptz default now());
+
+create table if not exists settings (
+  id int primary key default 1, business_name text default 'CNL Sells', legal_name text default 'CNL Sells Ltd',
+  address text default '3 Dava Street, Glasgow', accountant text default 'Burgoyne Carey Accountants',
+  accountant_email text default '', company_number text default '', utr text default '',
+  incorporation_date date, year_end_month int default 3, year_end_day int default 31,
+  confirmation_date date, cash_balance_pence bigint default 0, cash_balance_date date,
+  vat_registered boolean default false, constraint one_row check (id = 1));
+insert into settings (id) values (1) on conflict do nothing;
+
+create table if not exists stock_invoices (
+  id serial primary key, supplier text not null, invoice_no text default '', description text default '',
+  order_date date not null default current_date, expected_date date, received_date date, due_date date,
+  status text not null default 'preorder', units int not null default 0, total_pence bigint not null default 0,
+  notes text default '', created_at timestamptz default now());
+
+create table if not exists invoice_payments (
+  id serial primary key, invoice_id int not null references stock_invoices(id) on delete cascade,
+  date date not null default current_date, amount_pence bigint not null, method text default '', note text default '');
+
+create table if not exists streams (
+  id serial primary key, date date not null default current_date, title text default '',
+  items_sold int default 0, parcels int default 0, gross_pence bigint default 0, fees_pence bigint default 0,
+  shipping_pence bigint default 0, refunds_pence bigint default 0, payout_pence bigint default 0,
+  payout_date date, cogs_pence bigint, source text default 'manual', notes text default '', created_at timestamptz default now());
+
+create table if not exists stream_stock (
+  id serial primary key, stream_id int not null references streams(id) on delete cascade,
+  invoice_id int not null references stock_invoices(id) on delete cascade, units int not null);
+
+create table if not exists overheads (
+  id serial primary key, name text not null, category text not null default 'Overheads',
+  amount_pence bigint not null, frequency text not null default 'monthly', next_due date, active boolean default true);
+
+create table if not exists expenses (
+  id serial primary key, date date not null default current_date, category text not null,
+  supplier text default '', description text default '', amount_pence bigint not null, vat_pence bigint default 0,
+  method text default '', overhead_id int references overheads(id) on delete set null, created_at timestamptz default now());
+
+create table if not exists people (
+  id serial primary key, name text not null, role text default '', rate_type text default 'hourly',
+  rate_pence bigint default 0, active boolean default true, notes text default '');
+
+create table if not exists shifts (
+  id serial primary key, person_id int not null references people(id) on delete cascade,
+  date date not null default current_date, hours numeric(6,2) default 0, pay_pence bigint not null default 0,
+  paid boolean default false, paid_date date, notes text default '');
+
+create table if not exists attachments (
+  id serial primary key, entity text not null, entity_id int not null, url text not null,
+  filename text not null, size int default 0, uploaded_at timestamptz default now());
+create index if not exists attachments_entity on attachments(entity, entity_id);
+
+alter table people add column if not exists user_id int references users(id) on delete set null;
+
+create table if not exists deadlines_done (key text primary key, done_at timestamptz default now());
+create table if not exists custom_deadlines (
+  id serial primary key, title text not null, date date not null, notes text default '', done boolean default false);
+`;
+
+try {
+  await sql.unsafe(statements);
+  console.log('[migrate] Database is up to date.');
+} catch (e) {
+  console.error('[migrate] Failed:', e.message);
+  process.exit(1);
+} finally {
+  await sql.end();
+}

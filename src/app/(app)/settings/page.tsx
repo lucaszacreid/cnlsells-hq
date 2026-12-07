@@ -1,0 +1,100 @@
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import bcrypt from 'bcryptjs';
+import { requireUser } from '@/lib/auth';
+import { db } from '@/lib/db';
+import { getSettings } from '@/lib/finance';
+import { PageHeader, Card, Field, Badge } from '@/components/ui';
+import { Submit, ConfirmDelete } from '@/components/client';
+
+export const dynamic = 'force-dynamic';
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+async function saveBusiness(f: FormData) {
+  'use server';
+  await requireUser('owner');
+  const g = (k: string) => String(f.get(k) || '').trim();
+  await db()`update settings set business_name = ${g('business_name')}, legal_name = ${g('legal_name')}, address = ${g('address')},
+    accountant = ${g('accountant')}, accountant_email = ${g('accountant_email')}, company_number = ${g('company_number')}, utr = ${g('utr')},
+    incorporation_date = ${g('incorporation_date') || null}, confirmation_date = ${g('confirmation_date') || null},
+    year_end_month = ${Number(g('year_end_month')) || 3}, year_end_day = ${Number(g('year_end_day')) || 31}, vat_registered = ${g('vat') === 'yes'} where id = 1`;
+  revalidatePath('/', 'layout');
+  redirect('/settings?saved=1');
+}
+async function addUser(f: FormData) {
+  'use server';
+  await requireUser('owner');
+  const email = String(f.get('email') || '').trim().toLowerCase(), name = String(f.get('name') || '').trim(), pw = String(f.get('password') || '');
+  if (!email || !name || pw.length < 8) redirect('/settings?err=user');
+  await db()`insert into users (email, name, password_hash, role) values (${email}, ${name}, ${await bcrypt.hash(pw, 10)}, ${String(f.get('role')) === 'owner' ? 'owner' : 'staff'})
+    on conflict (email) do update set name = excluded.name, password_hash = excluded.password_hash, role = excluded.role`;
+  revalidatePath('/settings');
+  redirect('/settings?saved=1');
+}
+async function removeUser(id: number) {
+  'use server';
+  const me = await requireUser('owner');
+  if (id === me.id) return;
+  await db()`delete from users where id = ${id}`;
+  revalidatePath('/settings');
+}
+async function changePw(f: FormData) {
+  'use server';
+  const me = await requireUser();
+  const pw = String(f.get('password') || '');
+  if (pw.length < 8) redirect('/settings?err=pw');
+  await db()`update users set password_hash = ${await bcrypt.hash(pw, 10)} where id = ${me.id}`;
+  redirect('/settings?saved=1');
+}
+
+export default async function Settings({ searchParams }: { searchParams: Promise<{ saved?: string; err?: string; welcome?: string }> }) {
+  const me = await requireUser('owner');
+  const s = await getSettings();
+  const users = await db()`select id, name, email, role from users order by role, name`;
+  const q = await searchParams;
+  return (
+    <>
+      <PageHeader title="Settings" sub={q.welcome ? 'Welcome! Start by checking your company details. They drive every deadline and the month-end statements.' : 'Company details, logins and passwords.'} />
+      {q.saved && <p className="mb-4 rounded-lg bg-[#e3f1e8] p-3 text-sm font-semibold text-good">Saved.</p>}
+      {q.err && <p className="mb-4 rounded-lg bg-[#f9e2e0] p-3 text-sm font-semibold text-red">Fill in every field. Passwords need at least 8 characters.</p>}
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <Card title="Company details">
+          <form action={saveBusiness} className="grid gap-4 sm:grid-cols-2">
+            <Field label="Trading name"><input name="business_name" defaultValue={s.business_name} /></Field>
+            <Field label="Registered company name"><input name="legal_name" defaultValue={s.legal_name} /></Field>
+            <Field label="Registered address" className="sm:col-span-2"><input name="address" defaultValue={s.address} /></Field>
+            <Field label="Company number"><input name="company_number" defaultValue={s.company_number} /></Field>
+            <Field label="Corporation Tax UTR"><input name="utr" defaultValue={s.utr} /></Field>
+            <Field label="Incorporation date"><input type="date" name="incorporation_date" defaultValue={s.incorporation_date ?? ''} /></Field>
+            <Field label="Confirmation statement review date"><input type="date" name="confirmation_date" defaultValue={s.confirmation_date ?? ''} /></Field>
+            <Field label="Financial year ends: day"><input name="year_end_day" inputMode="numeric" defaultValue={s.year_end_day} /></Field>
+            <Field label="Financial year ends: month"><select name="year_end_month" defaultValue={s.year_end_month}>{MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select></Field>
+            <Field label="Accountant"><input name="accountant" defaultValue={s.accountant} /></Field>
+            <Field label="Accountant email"><input type="email" name="accountant_email" defaultValue={s.accountant_email} /></Field>
+            <Field label="VAT registered?"><select name="vat" defaultValue={s.vat_registered ? 'yes' : 'no'}><option value="no">No</option><option value="yes">Yes</option></select></Field>
+            <div className="flex items-end"><Submit className="w-full">Save details</Submit></div>
+          </form>
+          <p className="mt-4 text-[13px] text-taupe">Your incorporation date, accounting reference date (year end) and confirmation statement date are on the Companies House register. Search "CNL Sells" at find-and-update.company-information.service.gov.uk.</p>
+        </Card>
+        <div className="space-y-6">
+          <Card title="Logins">
+            <ul className="mb-4 divide-y divide-line">{users.map((u: any) => (
+              <li key={u.id} className="flex items-center justify-between gap-2 py-2"><span><b>{u.name}</b> <span className="text-[13px] text-taupe">{u.email}</span></span>
+                <span className="flex items-center gap-2"><Badge tone={u.role === 'owner' ? 'dark' : 'plain'}>{u.role === 'owner' ? 'Owner' : 'Staff'}</Badge>{u.id !== me.id && <ConfirmDelete label="×" message={`Remove ${u.name}'s login?`} action={removeUser.bind(null, u.id)} />}</span></li>))}</ul>
+            <form action={addUser} className="grid gap-3 sm:grid-cols-2">
+              <Field label="Name"><input name="name" required /></Field>
+              <Field label="Email"><input type="email" name="email" required /></Field>
+              <Field label="Password (8+)"><input type="password" name="password" minLength={8} required /></Field>
+              <Field label="Access"><select name="role"><option value="staff">Staff: Pick & Pack and own hours</option><option value="owner">Owner: everything</option></select></Field>
+              <div className="sm:col-span-2"><Submit>Add login</Submit></div>
+            </form>
+            <p className="mt-3 text-[13px] text-taupe">Adding an email that already exists resets its password.</p>
+          </Card>
+          <Card title="Change my password">
+            <form action={changePw} className="flex flex-wrap items-end gap-3"><Field label="New password" className="min-w-48 flex-1"><input type="password" name="password" minLength={8} required /></Field><Submit>Change</Submit></form>
+          </Card>
+        </div>
+      </div>
+    </>
+  );
+}
