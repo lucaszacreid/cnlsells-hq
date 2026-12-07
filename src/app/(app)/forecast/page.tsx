@@ -1,7 +1,7 @@
 import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth';
 import { db } from '@/lib/db';
-import { getSettings, stockPosition } from '@/lib/finance';
+import { getSettings, stockPosition, deals } from '@/lib/finance';
 import { gbp, pounds, toPence } from '@/lib/money';
 import { addDays, addMonths, fmtDate, parse, today } from '@/lib/dates';
 import { PageHeader, Card, Field, Stat, Badge } from '@/components/ui';
@@ -49,13 +49,18 @@ export default async function Forecast({ searchParams }: { searchParams: Promise
     const due = i.due_date || i.expected_date || t;
     return { date: due < monday ? monday : due, amt: i.owed, name: `${i.supplier}${i.invoice_no ? ' ' + i.invoice_no : ''}`, late: due < t };
   });
+  const dealIn = (await deals(`d.status <> 'cancelled'`)).filter(d => d.owed > 0).map(d => {
+    const due = d.due_date || addDays(d.date, 14);
+    return { date: due < monday ? monday : due, amt: d.owed, name: `${d.customer} ${d.invoice_no}`, late: due < t };
+  });
   let cash = Number(s.cash_balance_pence) || 0;
   const rows = Array.from({ length: weeks }, (_, k) => {
     const a = addDays(monday, k * 7), z = addDays(a, 6);
     const inv = invPay.filter(p => p.date >= a && p.date <= z), oh = ohPay.filter(p => p.date >= a && p.date <= z);
     const invT = inv.reduce((x, p) => x + p.amt, 0), ohT = oh.reduce((x, p) => x + p.amt, 0);
-    const open = cash; cash = cash + weeklyIn - invT - ohT - avgLab - weeklyBuy;
-    return { a, label: parse(a).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }), open, inc: weeklyIn, invT, inv, ohT, lab: avgLab, buy: weeklyBuy, cash };
+    const wIn = dealIn.filter(p => p.date >= a && p.date <= z).reduce((x, p) => x + p.amt, 0);
+    const open = cash; cash = cash + weeklyIn + wIn - invT - ohT - avgLab - weeklyBuy;
+    return { a, label: parse(a).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }), open, inc: weeklyIn, wIn, invT, inv, ohT, lab: avgLab, buy: weeklyBuy, cash };
   });
   const low = rows.reduce((m, r) => (r.cash < m.cash ? r : m), rows[0]);
   const firstNeg = rows.find(r => r.cash < 0);
@@ -74,9 +79,9 @@ export default async function Forecast({ searchParams }: { searchParams: Promise
           <Card title="Cash in the bank, week by week"><CashChart data={rows.map(r => ({ label: r.label, cash: r.cash }))} /></Card>
           <Card title="Week by week">
             <div className="overflow-x-auto"><table className="t">
-              <thead><tr><th>Week of</th><th className="r">In (streams)</th><th className="r">Stock invoices</th><th className="r">Overheads</th><th className="r">Team</th><th className="r">New stock</th><th className="r">Cash at end</th></tr></thead>
+              <thead><tr><th>Week of</th><th className="r">In (streams)</th><th className="r">Wholesale due</th><th className="r">Stock invoices</th><th className="r">Overheads</th><th className="r">Team</th><th className="r">New stock</th><th className="r">Cash at end</th></tr></thead>
               <tbody>{rows.map(r => (
-                <tr key={r.a}><td className="whitespace-nowrap font-bold">{fmtDate(r.a)}</td><td className="r text-good">{gbp(r.inc, { dp: false })}</td>
+                <tr key={r.a}><td className="whitespace-nowrap font-bold">{fmtDate(r.a)}</td><td className="r text-good">{gbp(r.inc, { dp: false })}</td><td className="r text-good">{r.wIn ? gbp(r.wIn, { dp: false }) : '—'}</td>
                   <td className="r">{r.invT ? <span title={r.inv.map(p => p.name).join(', ')} className="font-bold text-red">-{gbp(r.invT, { dp: false })}</span> : '—'}</td>
                   <td className="r">{r.ohT ? '-' + gbp(r.ohT, { dp: false }) : '—'}</td><td className="r">{r.lab ? '-' + gbp(r.lab, { dp: false }) : '—'}</td>
                   <td className="r">{r.buy ? '-' + gbp(r.buy, { dp: false }) : '—'}</td><td className={`r font-extrabold ${r.cash < 0 ? 'text-red' : ''}`}>{gbp(r.cash, { dp: false })}</td></tr>))}</tbody>
@@ -101,6 +106,10 @@ export default async function Forecast({ searchParams }: { searchParams: Promise
               <button className="min-h-11 w-full rounded-xl border-2 border-ink font-bold">Recalculate</button>
             </form>
           </Card>
+          {dealIn.length > 0 && <Card title="Wholesale money due in">
+            <ul className="space-y-2 text-sm">{dealIn.filter(p => p.date < end).sort((a, b) => a.date.localeCompare(b.date)).map((p, i) => (
+              <li key={i} className="flex justify-between gap-2"><span>{p.name} {p.late && <Badge tone="bad">overdue</Badge>}</span><span className="num whitespace-nowrap">{fmtDate(p.date)} · <b>{gbp(p.amt, { dp: false })}</b></span></li>))}</ul>
+          </Card>}
           <Card title="Bills in this forecast">
             <ul className="space-y-2 text-sm">{invPay.filter(p => p.date < end).sort((a, b) => a.date.localeCompare(b.date)).map((p, i) => (
               <li key={i} className="flex justify-between gap-2"><span>{p.name} {p.late && <Badge tone="bad">overdue</Badge>}</span><span className="num whitespace-nowrap">{fmtDate(p.date)} · <b>{gbp(p.amt, { dp: false })}</b></span></li>))}

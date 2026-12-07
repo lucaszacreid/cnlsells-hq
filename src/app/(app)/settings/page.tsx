@@ -21,6 +21,14 @@ async function saveBusiness(f: FormData) {
   revalidatePath('/', 'layout');
   redirect('/settings?saved=1');
 }
+async function saveReferral(f: FormData) {
+  'use server';
+  await requireUser('owner');
+  const mode = String(f.get('mode')) === 'percent' ? 'percent' : 'fixed';
+  await db()`update settings set referral_mode = ${mode}, referral_value = ${Number(String(f.get('value') || '0').replace(/[£%,\s]/g, '')) || 0}, referral_first_only = ${f.get('first') === 'on'} where id = 1`;
+  revalidatePath('/', 'layout');
+  redirect('/settings?saved=1');
+}
 async function addUser(f: FormData) {
   'use server';
   await requireUser('owner');
@@ -89,6 +97,17 @@ export default async function Settings({ searchParams }: { searchParams: Promise
               <div className="sm:col-span-2"><Submit>Add login</Submit></div>
             </form>
             <p className="mt-3 text-[13px] text-taupe">Adding an email that already exists resets its password. Tip: create team logins from the Team page so they're linked to their shifts automatically.</p>
+          </Card>
+          <Card title="Referral credit">
+            <form action={saveReferral} className="space-y-3">
+              <p className="text-[13px] text-ink2">What a customer earns when someone they referred makes a wholesale deal. You can always change the amount on each deal.</p>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Type"><select name="mode" defaultValue={s.referral_mode}><option value="fixed">Fixed £ amount</option><option value="percent">% of the deal</option></select></Field>
+                <Field label="Amount (£ or %)"><input name="value" inputMode="decimal" defaultValue={Number(s.referral_value)} /></Field>
+              </div>
+              <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="first" defaultChecked={s.referral_first_only} className="h-5 w-5" /> Only on the referred customer's first deal</label>
+              <Submit variant="light">Save referral settings</Submit>
+            </form>
           </Card>
           <Card title="Change my password">
             <form action={changePw} className="flex flex-wrap items-end gap-3"><Field label="New password" className="min-w-48 flex-1"><input type="password" name="password" minLength={8} required /></Field><Submit>Change</Submit></form>

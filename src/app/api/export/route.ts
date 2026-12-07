@@ -21,6 +21,10 @@ export async function GET(req: Request) {
     if (Number(s.shipping_pence)) rows.push(['Shipping', s.date, 'TikTok Shop', s.title, 'Postage & shipping', '', p(s.shipping_pence), '', '']);
     if (Number(s.refunds_pence)) rows.push(['Refunds', s.date, 'TikTok Shop', s.title, 'Refunds', '', p(s.refunds_pence), '', '']);
   }
+  for (const d of await sql`select d.*, c.name from wholesale_deals d join customers c on c.id = d.customer_id where d.date between ${from} and ${to} and d.status <> 'cancelled' order by d.date`)
+    rows.push(['Wholesale sale', d.date, d.name, `${d.invoice_no} ${d.description}`.trim() + (Number(d.credit_used_pence) ? ` (after £${p(d.credit_used_pence)} referral credit)` : ''), 'Wholesale sales', p(Number(d.total_pence) - Number(d.credit_used_pence)), '', '', f('deal', d.id)]);
+  for (const x of await sql`select p.*, d.invoice_no, c.name from deal_payments p join wholesale_deals d on d.id = p.deal_id join customers c on c.id = d.customer_id where p.date between ${from} and ${to} order by p.date`)
+    rows.push(['Wholesale payment received (cash)', x.date, x.name, `Payment of £${p(x.amount_pence)} on ${x.invoice_no} ${x.note}`.trim(), 'Wholesale payments', '', '', '', '']);
   for (const i of await sql`select * from stock_invoices where order_date between ${from} and ${to} order by order_date`)
     rows.push(['Stock invoice (for info - cash is in Stock payment rows)', i.order_date, i.supplier, `${i.invoice_no} ${i.description} - ${i.units} units, ${i.status}, invoice total £${p(i.total_pence)}`.trim(), 'Stock purchases', '', '', '', f('stock', i.id)]);
   for (const x of await sql`select p.*, i.supplier, i.invoice_no from invoice_payments p join stock_invoices i on i.id = p.invoice_id where p.date between ${from} and ${to} order by p.date`)

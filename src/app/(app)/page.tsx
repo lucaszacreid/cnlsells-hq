@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
-import { getSettings, financialYear, totals, stockPosition, monthly, vatStatus } from '@/lib/finance';
+import { getSettings, financialYear, totals, stockPosition, monthly, vatStatus, deals } from '@/lib/finance';
 import { deadlines } from '@/lib/deadlines';
 import { db } from '@/lib/db';
 import { gbp, pct } from '@/lib/money';
@@ -25,7 +25,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   ]);
   const upcoming = dl.filter(d => !d.done && d.date >= addDays(t, -14)).slice(0, 6);
   const dueSoon = stock.inv.filter(i => i.owed > 0 && (i.due_date ?? '9999') <= addDays(t, 30)).slice(0, 6);
-  const cashFlow = tt.payout - tt.stockPaid - tt.expensesPaidCash - tt.labourPaid;
+  const cashFlow = tt.payout + tt.dealPaymentsIn - tt.stockPaid - tt.expensesPaidCash - tt.labourPaid;
+  const custOwed = (await deals(`d.status <> 'cancelled'`)).reduce((a, d) => a + d.owed, 0);
 
   const tab = (k: string, l: string) => (
     <Link href={k === 'fy' ? '/' : `/?p=${k}`} className={`rounded-full px-4 py-2 text-sm font-bold ${p === k ? 'bg-ink text-white' : 'bg-white text-ink border border-line'}`}>{l}</Link>
@@ -34,20 +35,20 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHeader title="Dashboard" sub={<>Where CNL Sells stands {range.label}.</>}
-        actions={<><Btn href="/pick-pack">Pick &amp; Pack</Btn><Btn href="/sales/new" variant="light">+ Stream</Btn><Btn href="/stock/new" variant="light">+ Stock invoice</Btn><Btn href="/expenses" variant="light">+ Expense</Btn></>} />
+        actions={<><Btn href="/pick-pack">Pick &amp; Pack</Btn><Btn href="/sales/new" variant="light">+ Stream</Btn><Btn href="/wholesale/new" variant="light">+ Wholesale deal</Btn><Btn href="/stock/new" variant="light">+ Stock invoice</Btn><Btn href="/expenses" variant="light">+ Expense</Btn></>} />
       <div className="mb-5 flex flex-wrap gap-2">{tab('month', 'This month')}{tab('fy', 'Financial year')}{tab('all', 'All time')}</div>
 
       <Grid>
-        <Stat tone="dark" label="Revenue (gross sales)" value={gbp(tt.gross, { dp: false })} sub={`${tt.streams} streams · ${tt.items.toLocaleString('en-GB')} items`} />
+        <Stat tone="dark" label="Revenue (gross sales)" value={gbp(tt.gross, { dp: false })} sub={`auctions ${gbp(tt.auctionGross, { dp: false })} · wholesale ${gbp(tt.wholesale, { dp: false })}`} />
         <Stat tone={tt.netProfit >= 0 ? 'good' : 'bad'} label="Net profit" value={gbp(tt.netProfit, { dp: false })} sub={`after stock sold, fees, expenses and team pay`} />
-        <Stat label="Gross margin" value={pct(tt.grossProfit, tt.gross)} sub={tt.noCogs ? <span className="text-red">{tt.noCogs} stream(s) missing stock cost</span> : 'sales minus fees and stock cost'} />
+        <Stat label="Gross margin" value={pct(tt.grossProfit, tt.gross)} sub={tt.noCogs + tt.wholesaleNoCost ? <span className="text-red">{tt.noCogs + tt.wholesaleNoCost} sale(s) missing stock cost</span> : 'sales minus fees and stock cost'} />
         <Stat label="Total spend" value={gbp(tt.stockPaid + tt.expenses + tt.labour, { dp: false })} sub={`stock ${gbp(tt.stockPaid, { dp: false })} · expenses ${gbp(tt.expenses, { dp: false })} · team ${gbp(tt.labour, { dp: false })}`} />
       </Grid>
       <div className="mt-4"><Grid>
         <Stat tone={stock.owed ? 'warn' : undefined} label="Owed to suppliers" value={gbp(stock.owed, { dp: false })} sub={stock.overdue.length ? <span className="font-bold text-red">{stock.overdue.length} overdue</span> : 'nothing overdue'} />
-        <Stat label="Money tied up in stock" value={gbp(stock.tiedUp, { dp: false })} sub="unsold stock at cost + deposits paid on pre-orders" />
-        <Stat label="Stock on hand" value={gbp(stock.onHandValue, { dp: false })} sub={`${stock.onHandUnits.toLocaleString('en-GB')} units at cost`} />
-        <Stat label="Cash in minus cash out" value={gbp(cashFlow, { dp: false })} tone={cashFlow >= 0 ? 'good' : 'bad'} sub="TikTok payouts less everything paid" />
+        <Stat label="Money tied up in stock" value={gbp(stock.tiedUp, { dp: false })} sub={`${gbp(stock.onHandValue, { dp: false })} on hand (${stock.onHandUnits.toLocaleString('en-GB')} units) + pre-order deposits`} />
+        <Stat label="Wholesale customers owe you" value={gbp(custOwed, { dp: false })} tone={custOwed ? 'warn' : undefined} sub={<a href="/wholesale?f=unpaid" className="underline">see unpaid deals</a>} />
+        <Stat label="Cash in minus cash out" value={gbp(cashFlow, { dp: false })} tone={cashFlow >= 0 ? 'good' : 'bad'} sub="payouts and wholesale payments in, less everything paid" />
       </Grid></div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

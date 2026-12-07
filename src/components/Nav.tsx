@@ -7,6 +7,8 @@ const OWNER = [
   { href: '/', label: 'Dashboard' },
   { href: '/pick-pack', label: 'Pick & Pack' },
   { href: '/sales', label: 'Sales & streams' },
+  { href: '/wholesale', label: 'Wholesale' },
+  { href: '/customers', label: 'Customers' },
   { href: '/stock', label: 'Stock & invoices' },
   { href: '/expenses', label: 'Expenses' },
   { href: '/overheads', label: 'Overheads' },

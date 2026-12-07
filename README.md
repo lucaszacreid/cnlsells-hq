@@ -8,6 +8,8 @@ Stock, sales, accounts, team hours, forecasting, UK deadlines and Pick & Pack fo
 | Dashboard | Revenue, profit, margin, total spend, money owed and tied up in stock, VAT threshold meter, 12-month chart, upcoming deadlines |
 | Pick & Pack | Drop in the TikTok label PDF to get sorted, numbered labels and a sort sheet. "Save this stream to Sales" logs the sales |
 | Sales & streams | Every stream: gross sales, TikTok fees, shipping, refunds, payout, cost of stock sold, profit |
+| Wholesale | Direct stock sales: price, payments, delivery, stock batches used, profit, printable invoice, referral credit |
+| Customers | Profiles with total spent, what they owe, who referred them, people they referred, and a referral credit ledger (earn, use on deals, pay out) |
 | Stock & invoices | Pre-orders through to sold: amount owed per supplier, payments, due dates, units left, invoice uploads |
 | Expenses | Quick add with receipt photo, monthly view by category, missing-receipt warnings |
 | Overheads | Regular costs. "Log paid" turns one into an expense; they feed the forecast |

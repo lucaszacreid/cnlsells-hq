@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { getUser } from '@/lib/auth';
 import { storeFile, filesEnabled } from '@/lib/blob';
 
-const ENTITIES = new Set(['expense', 'stock', 'stream']);
+const ENTITIES = new Set(['expense', 'stock', 'stream', 'deal', 'customer']);
 
 export async function POST(req: Request) {
   const u = await getUser();

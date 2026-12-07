@@ -8,6 +8,7 @@ export type Settings = {
   business_name: string; legal_name: string; address: string; accountant: string; accountant_email: string;
   company_number: string; utr: string; incorporation_date: string | null; year_end_month: number; year_end_day: number;
   confirmation_date: string | null; cash_balance_pence: number; cash_balance_date: string | null; vat_registered: boolean;
+  referral_mode: 'fixed' | 'percent'; referral_value: number; referral_first_only: boolean;
 };
 export async function getSettings(): Promise<Settings> {
   const [s] = await db()<Settings[]>`select * from settings where id = 1`;
@@ -24,6 +25,9 @@ export function financialYear(s: Settings, date = today()) {
   return { start, end };
 }
 
+const DEAL_ALLOC = `select ds.deal_id, sum(ds.units * si.total_pence::numeric / nullif(si.units, 0)) as cost
+  from deal_stock ds join stock_invoices si on si.id = ds.invoice_id group by ds.deal_id`;
+
 const ALLOC = `select ss.stream_id, sum(ss.units * si.total_pence::numeric / nullif(si.units, 0)) as cost
   from stream_stock ss join stock_invoices si on si.id = ss.invoice_id group by ss.stream_id`;
 
@@ -31,6 +35,7 @@ export type Totals = {
   gross: number; fees: number; shipping: number; refunds: number; payout: number; items: number; streams: number;
   netSales: number; cogs: number; noCogs: number; grossProfit: number; expenses: number; labour: number; netProfit: number;
   byCategory: { category: string; total: number }[]; stockPaid: number; expensesPaidCash: number; labourPaid: number;
+  auctionGross: number; wholesale: number; wholesaleCogs: number; wholesaleDeals: number; wholesaleNoCost: number; dealPaymentsIn: number;
 };
 
 export async function totals(from: string, to: string): Promise<Totals> {
@@ -47,13 +52,20 @@ export async function totals(from: string, to: string): Promise<Totals> {
   const [l] = await sql<{ labour: number; paid: number }[]>`
     select coalesce(sum(pay_pence),0)::bigint labour, coalesce(sum(pay_pence) filter (where paid),0)::bigint paid from shifts where date between ${from} and ${to}`;
   const [p] = await sql<{ paid: number }[]>`select coalesce(sum(amount_pence),0)::bigint paid from invoice_payments where date between ${from} and ${to}`;
+  const [w] = await sql.unsafe(`with a as (${DEAL_ALLOC})
+    select coalesce(sum(total_pence - credit_used_pence),0)::bigint sales, coalesce(sum(coalesce(d.cost_pence, a.cost, 0)),0)::bigint cogs, count(*)::int n,
+      count(*) filter (where d.cost_pence is null and a.cost is null)::int no_cost
+    from wholesale_deals d left join a on a.deal_id = d.id where d.status <> 'cancelled' and d.date between $1 and $2`, [from, to]);
+  const [dp] = await sql<{ t: number }[]>`select coalesce(sum(amount_pence),0)::bigint t from deal_payments where date between ${from} and ${to}`;
   const n = (x: any) => Number(x) || 0;
   const expenses = cats.reduce((a, c) => a + n(c.total), 0);
-  const netSales = n(s.gross) - n(s.fees) - n(s.shipping) - n(s.refunds);
-  const grossProfit = netSales - n(s.cogs);
+  const wSales = n(w.sales), wCogs = Math.round(n(w.cogs));
+  const netSales = n(s.gross) + wSales - n(s.fees) - n(s.shipping) - n(s.refunds);
+  const grossProfit = netSales - n(s.cogs) - wCogs;
   return {
-    gross: n(s.gross), fees: n(s.fees), shipping: n(s.shipping), refunds: n(s.refunds), payout: n(s.payout), items: n(s.items), streams: n(s.streams),
-    netSales, cogs: Math.round(n(s.cogs)), noCogs: n(s.no_cogs), grossProfit: Math.round(grossProfit), expenses, labour: n(l.labour),
+    auctionGross: n(s.gross), wholesale: wSales, wholesaleCogs: wCogs, wholesaleDeals: n(w.n), wholesaleNoCost: n(w.no_cost), dealPaymentsIn: n(dp.t),
+    gross: n(s.gross) + wSales, fees: n(s.fees), shipping: n(s.shipping), refunds: n(s.refunds), payout: n(s.payout), items: n(s.items), streams: n(s.streams),
+    netSales, cogs: Math.round(n(s.cogs)) + wCogs, noCogs: n(s.no_cogs), grossProfit: Math.round(grossProfit), expenses, labour: n(l.labour),
     netProfit: Math.round(grossProfit - expenses - n(l.labour)), byCategory: cats.map(c => ({ category: c.category, total: n(c.total) })),
     stockPaid: n(p.paid), expensesPaidCash: expenses, labourPaid: n(l.paid),
   };
@@ -67,7 +79,7 @@ export type InvoiceRow = {
 export async function invoices(where = 'true'): Promise<InvoiceRow[]> {
   const rows = await db().unsafe(`
     select si.*, coalesce((select sum(amount_pence) from invoice_payments p where p.invoice_id = si.id),0)::bigint paid,
-      coalesce((select sum(units) from stream_stock ss where ss.invoice_id = si.id),0)::int allocated
+      (coalesce((select sum(units) from stream_stock ss where ss.invoice_id = si.id),0) + coalesce((select sum(units) from deal_stock ds where ds.invoice_id = si.id),0))::int allocated
     from stock_invoices si where ${where} order by coalesce(si.due_date, si.expected_date, si.order_date) asc, si.id desc`);
   return rows.map((r: any) => {
     const units = Number(r.units) || 0, total = Number(r.total_pence) || 0, paid = Number(r.paid) || 0, allocated = Number(r.allocated) || 0;
@@ -98,13 +110,16 @@ export async function monthly(months = 12, end = today()) {
   const sales = await sql.unsafe(`with a as (${ALLOC})
     select to_char(date,'YYYY-MM') m, sum(gross_pence)::bigint gross, sum(gross_pence - fees_pence - shipping_pence - refunds_pence)::bigint net,
       sum(coalesce(cogs_pence, a.cost, 0))::bigint cogs from streams st left join a on a.stream_id = st.id where date >= $1 group by 1`, [start]);
+  const whs = await sql.unsafe(`with a as (${DEAL_ALLOC})
+    select to_char(date,'YYYY-MM') m, sum(total_pence - credit_used_pence)::bigint gross, sum(coalesce(d.cost_pence, a.cost, 0))::bigint cogs
+    from wholesale_deals d left join a on a.deal_id = d.id where d.status <> 'cancelled' and date >= $1 group by 1`, [start]);
   const exp = await sql`select to_char(date,'YYYY-MM') m, sum(amount_pence)::bigint t from expenses where date >= ${start} group by 1`;
   const lab = await sql`select to_char(date,'YYYY-MM') m, sum(pay_pence)::bigint t from shifts where date >= ${start} group by 1`;
   const stk = await sql`select to_char(date,'YYYY-MM') m, sum(amount_pence)::bigint t from invoice_payments where date >= ${start} group by 1`;
   const get = (rows: any[], m: string, k = 't') => Number(rows.find(r => r.m === m)?.[k]) || 0;
   return Array.from({ length: months }, (_, i) => {
     const m = addMonths(start, i).slice(0, 7);
-    const gross = get(sales, m, 'gross'), net = get(sales, m, 'net'), cogs = Math.round(get(sales, m, 'cogs')), e = get(exp, m), l = get(lab, m);
+    const wg = get(whs, m, 'gross'), gross = get(sales, m, 'gross') + wg, net = get(sales, m, 'net') + wg, cogs = Math.round(get(sales, m, 'cogs') + get(whs, m, 'cogs')), e = get(exp, m), l = get(lab, m);
     return { month: m, label: parse(m + '-01').toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' }), gross, net, costs: cogs + e + l, profit: net - cogs - e - l, stockSpend: get(stk, m) };
   });
 }
@@ -113,7 +128,8 @@ export async function monthly(months = 12, end = today()) {
 export async function vatStatus(asOf = today()) {
   const from = addDays(addMonths(asOf, -12), 1);
   const [r] = await db()<{ t: number }[]>`select coalesce(sum(gross_pence),0)::bigint t from streams where date between ${from} and ${asOf}`;
-  const rolling = Number(r.t) || 0;
+  const [w] = await db()<{ t: number }[]>`select coalesce(sum(total_pence - credit_used_pence),0)::bigint t from wholesale_deals where status <> 'cancelled' and date between ${from} and ${asOf}`;
+  const rolling = (Number(r.t) || 0) + (Number(w.t) || 0);
   const m = await monthly(12, asOf);
   const recent = m.slice(-3).reduce((a, x) => a + x.gross, 0) / 3;
   let projected: string | null = null;
@@ -126,4 +142,35 @@ export async function vatStatus(asOf = today()) {
     }
   }
   return { rolling, threshold: VAT_THRESHOLD, remaining: Math.max(0, VAT_THRESHOLD - rolling), pct: rolling / VAT_THRESHOLD, monthlyAvg: Math.round(recent), projected, crossed: rolling >= VAT_THRESHOLD };
+}
+
+export type DealRow = {
+  id: number; customer_id: number; customer: string; business: string; date: string; invoice_no: string; description: string; units: number;
+  total_pence: number; credit_used_pence: number; cost_pence: number | null; due_date: string | null; delivered_date: string | null; status: string; notes: string;
+  net: number; paid: number; owed: number; cost: number | null; profit: number;
+};
+/** Wholesale deals with what's been paid, what's owed and profit. */
+export async function deals(where = 'true'): Promise<DealRow[]> {
+  const rows = await db().unsafe(`with a as (${DEAL_ALLOC})
+    select d.*, c.name customer, c.business, coalesce((select sum(amount_pence) from deal_payments p where p.deal_id = d.id),0)::bigint paid, a.cost alloc_cost
+    from wholesale_deals d join customers c on c.id = d.customer_id left join a on a.deal_id = d.id where ${where}
+    order by d.date desc, d.id desc`);
+  return rows.map((r: any) => {
+    const net = Number(r.total_pence) - Number(r.credit_used_pence), paid = Number(r.paid) || 0;
+    const cost = r.cost_pence != null ? Number(r.cost_pence) : r.alloc_cost != null ? Math.round(Number(r.alloc_cost)) : null;
+    return { ...r, total_pence: Number(r.total_pence), credit_used_pence: Number(r.credit_used_pence), units: Number(r.units), net, paid,
+      owed: r.status === 'cancelled' ? 0 : Math.max(0, net - paid), cost, profit: net - (cost ?? 0) };
+  });
+}
+
+/** Referral credit balance per customer: earned minus used/paid out. */
+export async function creditBalances(): Promise<Map<number, number>> {
+  const rows = await db()<{ customer_id: number; bal: number }[]>`
+    select customer_id, sum(case when kind = 'earned' then amount_pence else -amount_pence end)::bigint bal from referral_credits group by 1`;
+  return new Map(rows.map(r => [r.customer_id, Number(r.bal)]));
+}
+
+/** The referral credit the business gives for a referred customer's deal, from Settings. */
+export function referralAmount(s: Settings, dealNetPence: number) {
+  return s.referral_mode === 'percent' ? Math.round(dealNetPence * Number(s.referral_value) / 100) : Math.round(Number(s.referral_value) * 100);
 }

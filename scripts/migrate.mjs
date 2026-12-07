@@ -73,6 +73,34 @@ create table if not exists rota (
   start_time text not null default '', end_time text not null default '', notes text default '',
   shift_id int references shifts(id) on delete set null, created_at timestamptz default now());
 
+create table if not exists customers (
+  id serial primary key, name text not null, business text default '', email text default '', phone text default '',
+  address text default '', notes text default '', referred_by int references customers(id) on delete set null, created_at timestamptz default now());
+
+create table if not exists wholesale_deals (
+  id serial primary key, customer_id int not null references customers(id), date date not null default current_date,
+  invoice_no text default '', description text default '', units int default 0, total_pence bigint not null default 0,
+  credit_used_pence bigint not null default 0, cost_pence bigint, due_date date, delivered_date date,
+  status text not null default 'agreed', notes text default '', created_at timestamptz default now());
+
+create table if not exists deal_payments (
+  id serial primary key, deal_id int not null references wholesale_deals(id) on delete cascade,
+  date date not null default current_date, amount_pence bigint not null, method text default '', note text default '');
+
+create table if not exists deal_stock (
+  id serial primary key, deal_id int not null references wholesale_deals(id) on delete cascade,
+  invoice_id int not null references stock_invoices(id) on delete cascade, units int not null);
+
+create table if not exists referral_credits (
+  id serial primary key, customer_id int not null references customers(id) on delete cascade, kind text not null,
+  amount_pence bigint not null, date date not null default current_date, referred_customer_id int references customers(id) on delete set null,
+  deal_id int references wholesale_deals(id) on delete set null, expense_id int references expenses(id) on delete set null,
+  note text default '', created_at timestamptz default now());
+
+alter table settings add column if not exists referral_mode text default 'fixed';
+alter table settings add column if not exists referral_value numeric(10,2) default 10;
+alter table settings add column if not exists referral_first_only boolean default true;
+
 create table if not exists deadlines_done (key text primary key, done_at timestamptz default now());
 create table if not exists custom_deadlines (
   id serial primary key, title text not null, date date not null, notes text default '', done boolean default false);

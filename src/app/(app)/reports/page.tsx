@@ -38,7 +38,9 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
       </div>
       <Card title={`Profit & loss: ${fmtDate(from)} to ${fmtDate(to)}`}>
         <table className="t max-w-2xl"><tbody>
-          {line('Gross sales (TikTok Shop)', r.gross, { bold: true })}
+          {line('Auction sales (TikTok Shop)', r.auctionGross, { indent: true })}
+          {line('Wholesale sales', r.wholesale, { indent: true })}
+          {line('Total sales', r.gross, { bold: true })}
           {line('TikTok fees & commission', r.fees, { neg: true, indent: true })}
           {line('Shipping / label costs', r.shipping, { neg: true, indent: true })}
           {line('Refunds', r.refunds, { neg: true, indent: true })}
@@ -49,7 +51,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
           {line('Freelancers & casual staff (hours logged)', r.labour, { neg: true, indent: true })}
           {line('Net profit before tax', r.netProfit, { bold: true })}
         </tbody></table>
-        {r.noCogs > 0 && <p className="mt-4 text-sm font-semibold text-[#8a6200]">{r.noCogs} stream(s) have no stock cost recorded, so profit is overstated. Add the cost on each stream's page.</p>}
+        {r.noCogs + r.wholesaleNoCost > 0 && <p className="mt-4 text-sm font-semibold text-[#8a6200]">{r.noCogs + r.wholesaleNoCost} sale(s) have no stock cost recorded, so profit is overstated. Add the cost on each stream or wholesale deal.</p>}
         <p className="mt-4 text-[13px] text-taupe">Management figures for running the business. Your statutory accounts and Corporation Tax are prepared by Burgoyne Carey and may differ (e.g. year-end stock valuation, depreciation, director pay).</p>
       </Card>
     </>
