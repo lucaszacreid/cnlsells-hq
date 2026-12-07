@@ -15,17 +15,20 @@ export default async function Sales() {
   return (
     <>
       <PageHeader title="Sales & streams" sub="Every live auction with what it made. Fill in fees and payout from the TikTok settlement so profit is accurate."
-        actions={<><Btn href="/pick-pack" variant="light">From label PDF</Btn><Btn href="/sales/new">+ New stream</Btn></>} />
+        actions={<><Btn href="/sales/import">Import from TikTok</Btn><Btn href="/sales/new" variant="light">+ New stream</Btn></>} />
       <Card>
-        {rows.length === 0 ? <Empty>No streams yet. Add one, or run Pick &amp; Pack and press "Save to sales".</Empty> : (
+        {rows.length === 0 ? <Empty>No streams yet. <Link href="/sales/import" className="font-bold underline">Paste your TikTok LIVE export</Link>, add one by hand, or run Pick &amp; Pack and press "Save to sales".</Empty> : (
           <div className="overflow-x-auto"><table className="t">
-            <thead><tr><th>Date</th><th>Stream</th><th className="r">Items</th><th className="r">Gross</th><th className="r">Fees + ship</th><th className="r">Stock cost</th><th className="r">Profit</th><th className="r">Margin</th><th>Payout</th></tr></thead>
+            <thead><tr><th>Date</th><th>Stream</th><th className="r">Length</th><th className="r">£/hour</th><th className="r">Customers</th><th className="r">Items</th><th className="r">Gross</th><th className="r">Fees + ship</th><th className="r">Stock cost</th><th className="r">Profit</th><th className="r">Margin</th><th>Payout</th></tr></thead>
             <tbody>{rows.map((r: any) => {
               const gross = Number(r.gross_pence), net = gross - Number(r.fees_pence) - Number(r.shipping_pence) - Number(r.refunds_pence);
               const cogs = r.cogs == null ? null : Math.round(Number(r.cogs)), profit = net - (cogs ?? 0);
               return <tr key={r.id}>
                 <td className="whitespace-nowrap"><Link className="font-bold underline-offset-2 hover:underline" href={`/sales/${r.id}`}>{fmtDate(r.date)}</Link></td>
-                <td>{r.title || '—'} {r.source === 'pickpack' && <Badge>PDF</Badge>}</td>
+                <td>{r.title || '—'} {r.source === 'pickpack' && <Badge>PDF</Badge>}{r.room_id && <Badge tone="dark">TikTok</Badge>}</td>
+                <td className="r">{r.duration_mins ? `${Math.floor(r.duration_mins / 60)}h${String(r.duration_mins % 60).padStart(2, '0')}` : '—'}</td>
+                <td className="r">{r.duration_mins ? gbp(Math.round(gross / (r.duration_mins / 60)), { dp: false }) : '—'}</td>
+                <td className="r">{r.customers ?? '—'}</td>
                 <td className="r">{r.items_sold}</td><td className="r">{gbp(gross)}</td>
                 <td className="r">{gbp(Number(r.fees_pence) + Number(r.shipping_pence))}</td>
                 <td className="r">{cogs == null ? <Badge tone="warn">missing</Badge> : gbp(cogs)}</td>

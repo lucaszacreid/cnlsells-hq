@@ -51,3 +51,39 @@ export async function saveStreamFromPickPack(d: { date: string; title: string; i
   revalidatePath('/', 'layout');
   return r.id as number;
 }
+
+/** Import / update streams from the TikTok LIVE export. Matches by Room ID so re-pasting never duplicates. */
+export async function importStreams(rows: import('@/lib/tiktokImport').LiveRow[]) {
+  await requireUser('owner');
+  const sql = db();
+  let added = 0, updated = 0, merged = 0;
+  const int = (v: unknown) => Math.max(0, Math.round(Number(v) || 0));
+  for (const r of rows.slice(0, 1000)) {
+    const room = String(r.room_id || '').replace(/\D/g, '');
+    const date = String(r.date || '');
+    if (!room || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    const stats = {
+      room_id: room, start_at: String(r.start_at || '').slice(0, 30), end_at: String(r.end_at || '').slice(0, 30), duration_mins: int(r.duration_mins),
+      orders: int(r.orders), customers: int(r.customers), views: int(r.views), impressions: int(r.impressions), new_followers: int(r.new_followers),
+      likes: int(r.likes), comments: int(r.comments), shares: int(r.shares),
+    };
+    const title = String(r.title || '').slice(0, 200), gross = int(r.gross_pence), items = int(r.items_sold);
+    const [ex] = await sql`select id, source from streams where room_id = ${room}`;
+    if (ex) {
+      await sql`update streams set ${sql(stats)}, title = ${title}, date = ${date}, items_sold = ${items} where id = ${ex.id}`;
+      if (ex.source === 'tiktok') await sql`update streams set gross_pence = ${gross} where id = ${ex.id}`;
+      updated++; continue;
+    }
+    // a stream already created from Pick & Pack on the same day: attach the TikTok stats to it rather than duplicating
+    const sameDay = await sql`select id from streams where date = ${date} and room_id is null`;
+    const roomsThatDay = rows.filter(x => x.date === date).length;
+    if (sameDay.length === 1 && roomsThatDay === 1) {
+      await sql`update streams set ${sql(stats)}, title = case when title = '' or title like 'Live auction%' then ${title} else title end where id = ${sameDay[0].id}`;
+      merged++; continue;
+    }
+    await sql`insert into streams ${sql({ ...stats, date, title, items_sold: items, gross_pence: gross, source: 'tiktok', notes: 'Imported from TikTok LIVE data. Add fees, payout and stock cost from the settlement.' })}`;
+    added++;
+  }
+  revalidatePath('/', 'layout');
+  return { added, updated, merged };
+}

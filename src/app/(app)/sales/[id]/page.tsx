@@ -27,6 +27,16 @@ export default async function StreamPage({ params, searchParams }: { params: Pro
       <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Card title="Details"><StreamForm action={updateStream.bind(null, id)} s={s} /></Card>
         <div className="space-y-6">
+          {s.room_id && <Card title="TikTok LIVE stats">
+            <div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">{([
+              ['Length', s.duration_mins ? `${Math.floor(s.duration_mins / 60)}h ${s.duration_mins % 60}m` : '—'],
+              ['Sales per hour', s.duration_mins ? gbp(Math.round(Number(s.gross_pence) / (s.duration_mins / 60))) : '—'],
+              ['Customers', s.customers], ['Orders', s.orders],
+              ['Avg order', s.orders ? gbp(Math.round(Number(s.gross_pence) / s.orders)) : '—'], ['Views', Number(s.views).toLocaleString('en-GB')],
+              ['New followers', s.new_followers], ['Comments', Number(s.comments).toLocaleString('en-GB')], ['Likes', Number(s.likes).toLocaleString('en-GB')],
+            ] as [string, any][]).map(([l, v]) => <div key={l}><div className="text-[12px] font-semibold text-taupe">{l}</div><div className="num text-lg font-extrabold">{v ?? '—'}</div></div>)}</div>
+            <p className="mt-3 text-[12px] text-taupe">Started {s.start_at} · Room {s.room_id}</p>
+          </Card>}
           <Card title="Stock sold in this stream">
             <p className="mb-3 text-sm text-ink2">Link the batches the items came from. Their cost becomes this stream's cost of stock sold{s.cogs_pence != null && ' (the manual figure on the left overrides this)'}.</p>
             {allocs.length > 0 && <ul className="mb-4 divide-y divide-line rounded-xl border border-line">{allocs.map((a: any) => (

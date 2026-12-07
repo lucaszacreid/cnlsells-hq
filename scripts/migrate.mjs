@@ -101,6 +101,20 @@ alter table settings add column if not exists referral_mode text default 'fixed'
 alter table settings add column if not exists referral_value numeric(10,2) default 10;
 alter table settings add column if not exists referral_first_only boolean default true;
 
+alter table streams add column if not exists room_id text;
+alter table streams add column if not exists start_at text;
+alter table streams add column if not exists end_at text;
+alter table streams add column if not exists duration_mins int;
+alter table streams add column if not exists orders int;
+alter table streams add column if not exists customers int;
+alter table streams add column if not exists views int;
+alter table streams add column if not exists impressions int;
+alter table streams add column if not exists new_followers int;
+alter table streams add column if not exists likes int;
+alter table streams add column if not exists comments int;
+alter table streams add column if not exists shares int;
+create unique index if not exists streams_room_id on streams(room_id) where room_id is not null;
+
 create table if not exists deadlines_done (key text primary key, done_at timestamptz default now());
 create table if not exists custom_deadlines (
   id serial primary key, title text not null, date date not null, notes text default '', done boolean default false);
