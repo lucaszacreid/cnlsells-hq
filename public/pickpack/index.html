@@ -107,7 +107,7 @@ tbody tr{cursor:pointer}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script>
-if(window.self!==window.top){document.getElementById('hdr').style.display='none'}
+if(window.self!==window.top){document.getElementById('hdr').style.display='none'}else{const r=document.getElementById('saveSales');if(r)r.parentElement.style.display='none'}
 {
 const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const asc=s=>String(s??'').replace(/[^\x20-\x7E]/g,'').trim();
