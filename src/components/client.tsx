@@ -85,3 +85,9 @@ export function Uploader({ entity, entityId, enabled }: { entity: string; entity
     </label>
   );
 }
+
+export function CopyLink({ url, label = 'Copy link' }: { url: string; label?: string }) {
+  const [done, setDone] = useState(false);
+  return <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(url); } catch { window.prompt('Copy this link', url); } setDone(true); setTimeout(() => setDone(false), 2000); }}
+    className="rounded-lg border border-line px-3 py-1.5 text-[13px] font-bold">{done ? 'Copied ✓' : label}</button>;
+}

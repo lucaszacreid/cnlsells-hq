@@ -27,7 +27,8 @@ export async function createDeal(f: FormData) {
   if (!customerId) redirect('/wholesale/new?err=customer');
   const v = fields(f);
   const dealType = f.get('deal_type') === 'broker' ? 'broker' : 'stock';
-  const [deal] = await sql`insert into wholesale_deals ${sql({ ...v, customer_id: customerId, deal_type: dealType })} returning id`;
+  const st = ['offered', 'agreed', 'buyer_paid', 'supplier_paid', 'stock_in', 'delivered', 'closed'].includes(String(f.get('stage'))) ? String(f.get('stage')) : v.status === 'delivered' ? 'delivered' : 'agreed';
+  const [deal] = await sql`insert into wholesale_deals ${sql({ ...v, customer_id: customerId, deal_type: dealType, stage: st, status: st === 'delivered' || st === 'closed' ? 'delivered' : v.status, stage_dates: sql.json({ [st]: v.date }) as any })} returning id`;
   const bInv = Number(f.get('broker_invoice_id')), bUnits = Math.round(Number(f.get('broker_units')) || 0);
   if (dealType === 'broker' && bInv && bUnits > 0) await sql`insert into deal_stock (deal_id, invoice_id, units) values (${deal.id}, ${bInv}, ${bUnits})`;
   if (!v.invoice_no) await sql`update wholesale_deals set invoice_no = ${'BB-' + v.date.slice(0, 4) + '-' + String(deal.id).padStart(4, '0')} where id = ${deal.id}`;
@@ -134,4 +135,91 @@ export async function setDealType(id: number, type: string) {
   await requireUser('owner');
   await db()`update wholesale_deals set deal_type = ${type === 'broker' ? 'broker' : 'stock'} where id = ${id}`;
   revalidatePath('/', 'layout');
+}
+
+// ---------- deal tracker ----------
+import { STAGES as _ST, statusFor, stageIndex } from '@/lib/dealStages';
+import { randomBytes } from 'crypto';
+
+async function syncCost(id: number) {
+  const sql = db();
+  const [c] = await sql`select count(*)::int n, coalesce(sum(amount_pence),0)::bigint t from deal_costs where deal_id = ${id}`;
+  if (c.n > 0) await sql`update wholesale_deals set cost_pence = ${Number(c.t)} where id = ${id}`;
+}
+export async function setStage(id: number, f: FormData) {
+  await requireUser('owner');
+  const sql = db();
+  const stage = String(f.get('stage') || '');
+  if (stage !== 'cancelled' && stageIndex(stage) < 0) return;
+  const date = String(f.get('date') || today());
+  const note = String(f.get('note') || '').trim();
+  const pub = f.get('private') !== 'on';
+  // every stage up to this one gets a date if it doesn't have one
+  const [d] = await sql`select stage_dates from wholesale_deals where id = ${id}`;
+  const dates: Record<string, string> = { ...(d?.stage_dates || {}) };
+  if (stage !== 'cancelled') for (const s of _ST.slice(0, stageIndex(stage) + 1)) dates[s.key] ??= date;
+  dates[stage] = date;
+  await sql`update wholesale_deals set stage = ${stage}, status = ${statusFor(stage)}, stage_dates = ${sql.json(dates)},
+    delivered_date = case when ${stageIndex(stage) >= stageIndex('delivered')} then coalesce(delivered_date, ${date}::date) else delivered_date end where id = ${id}`;
+  await sql`insert into deal_events (deal_id, stage, note, public) values (${id}, ${stage}, ${note}, ${pub})`;
+  revalidatePath('/', 'layout');
+}
+export async function addDealNote(id: number, f: FormData) {
+  await requireUser('owner');
+  const note = String(f.get('note') || '').trim();
+  if (note) await db()`insert into deal_events (deal_id, stage, note, public) values (${id}, '', ${note}, ${f.get('private') !== 'on'})`;
+  revalidatePath(`/wholesale/${id}`);
+}
+export async function deleteDealEvent(eid: number) {
+  await requireUser('owner');
+  await db()`delete from deal_events where id = ${eid}`;
+  revalidatePath('/', 'layout');
+}
+export async function saveSourcing(id: number, f: FormData) {
+  await requireUser('owner');
+  const sql = db();
+  const supplier = String(f.get('supplier') || '').trim();
+  const units = Math.round(Number(f.get('units')) || 0);
+  const cpu = String(f.get('supplier_cpu') || '').trim() === '' ? null : toPence(f.get('supplier_cpu'));
+  const sell = String(f.get('sell_cpu') || '').trim();
+  const upd: Record<string, unknown> = { supplier, supplier_cpu_pence: cpu, expected_date: String(f.get('expected_date') || '') || null };
+  if (units > 0) upd.units = units;
+  if (sell !== '' && units > 0) upd.total_pence = Math.round(toPence(sell) * units);
+  await sql`update wholesale_deals set ${sql(upd)} where id = ${id}`;
+  if (supplier) await sql`insert into suppliers (name) values (${supplier}) on conflict (name) do nothing`;
+  // keep the supplier cost line in step with units × supplier price, if it hasn't been entered by hand
+  if (cpu != null) {
+    const [d] = await sql`select units from wholesale_deals where id = ${id}`;
+    const amt = Math.round(cpu * Number(d.units || 0));
+    const [ex] = await sql`select id from deal_costs where deal_id = ${id} and kind = 'supplier' and description = 'Stock from supplier' limit 1`;
+    if (ex) await sql`update deal_costs set amount_pence = ${amt} where id = ${ex.id}`;
+    else if (amt > 0) await sql`insert into deal_costs (deal_id, kind, description, amount_pence) values (${id}, 'supplier', 'Stock from supplier', ${amt})`;
+    await syncCost(id);
+  }
+  revalidatePath('/', 'layout');
+}
+export async function addDealCost(id: number, f: FormData) {
+  await requireUser('owner');
+  const amt = toPence(f.get('amount'));
+  if (amt > 0) await db()`insert into deal_costs (deal_id, kind, description, amount_pence, paid_date) values (${id}, ${String(f.get('kind') || 'other')}, ${String(f.get('description') || '')}, ${amt}, ${String(f.get('paid_date') || '') || null})`;
+  await syncCost(id);
+  revalidatePath('/', 'layout');
+}
+export async function markCostPaid(cid: number, dealId: number) {
+  await requireUser('owner');
+  await db()`update deal_costs set paid_date = coalesce(paid_date, current_date) where id = ${cid}`;
+  revalidatePath(`/wholesale/${dealId}`);
+}
+export async function deleteDealCost(cid: number, dealId: number) {
+  await requireUser('owner');
+  const sql = db();
+  await sql`delete from deal_costs where id = ${cid}`;
+  const [c] = await sql`select count(*)::int n from deal_costs where deal_id = ${dealId}`;
+  if (c.n === 0) await sql`update wholesale_deals set cost_pence = null where id = ${dealId}`; else await syncCost(dealId);
+  revalidatePath('/', 'layout');
+}
+export async function shareTracker(id: number) {
+  await requireUser('owner');
+  await db()`update wholesale_deals set track_token = coalesce(track_token, ${randomBytes(9).toString('base64url')}) where id = ${id}`;
+  revalidatePath(`/wholesale/${id}`);
 }

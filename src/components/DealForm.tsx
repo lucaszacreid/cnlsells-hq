@@ -9,7 +9,8 @@ export function DealFields({ d }: { d?: any }) {
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label="Date"><input type="date" name="date" defaultValue={d?.date ?? today()} required /></Field>
         <Field label="Invoice no. (blank = automatic)"><input name="invoice_no" defaultValue={d?.invoice_no ?? ''} /></Field>
-        <Field label="Status"><select name="status" defaultValue={d?.status ?? 'agreed'}><option value="agreed">Agreed, to deliver</option><option value="delivered">Delivered / collected</option><option value="cancelled">Cancelled</option></select></Field>
+        {d ? <input type="hidden" name="status" value={d.status} />
+          : <Field label="Where it's at"><select name="stage" defaultValue="agreed"><option value="offered">Offered (buyer not confirmed)</option><option value="agreed">Agreed</option><option value="buyer_paid">Buyer paid</option><option value="supplier_paid">Supplier paid</option><option value="stock_in">Stock in</option><option value="delivered">Delivered</option><option value="closed">Closed</option></select></Field>}
         <Field label="What they're buying" className="sm:col-span-2"><input name="description" defaultValue={d?.description ?? ''} placeholder="e.g. 50 mixed hoodies, job lot" /></Field>
         <Field label="Units"><input name="units" inputMode="numeric" defaultValue={d?.units ?? ''} /></Field>
         <Field label="Price agreed £"><input name="total" inputMode="decimal" defaultValue={d ? pounds(d.total_pence) : ''} required /></Field>

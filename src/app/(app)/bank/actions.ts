@@ -28,6 +28,10 @@ export async function importBank(rows: BankRow[]) {
       values (${r.date}, ${r.description}, ${r.amount_pence}, ${r.balance_pence}, ${r.ext_key}, ${s.value}, ${s.why}) on conflict (ext_key) do nothing returning id`;
     res.length ? added++ : skipped++;
   }
+  // money you said was coming: tick it off when a matching amount lands (within £1, up to 3 days early or 10 days late)
+  await sql`update expected_receipts e set status = 'received', bank_txn_id = b.id from bank_txns b
+    where e.status = 'expected' and b.amount_pence > 0 and abs(b.amount_pence - e.amount_pence) <= 100 and b.date between e.date - 3 and e.date + 10
+    and not exists (select 1 from expected_receipts x where x.bank_txn_id = b.id)`;
   // latest balance on the statement becomes the cash figure on the dashboard
   const [last] = await sql`select date, balance_pence from bank_txns where balance_pence is not null order by date desc, id desc limit 1`;
   if (last) await sql`update settings set cash_balance_pence = ${last.balance_pence}, cash_balance_date = ${last.date}`;
@@ -194,4 +198,22 @@ export async function deleteAllBank() {
   if (n[0].c > 0) throw new Error('Undo recorded lines first');
   await db()`delete from bank_txns`;
   revalidatePath('/bank');
+}
+
+// ---------- money expected in ----------
+export async function addExpected(f: FormData) {
+  await requireUser('owner');
+  const amt = Math.round(Number(String(f.get('amount') || '').replace(/[£,\s]/g, '')) * 100) || 0;
+  if (amt > 0) await db()`insert into expected_receipts (date, amount_pence, source, note) values (${String(f.get('date') || '')}, ${amt}, ${String(f.get('source') || '')}, ${String(f.get('note') || '')})`;
+  revalidatePath('/', 'layout');
+}
+export async function removeExpected(id: number) {
+  await requireUser('owner');
+  await db()`delete from expected_receipts where id = ${id}`;
+  revalidatePath('/', 'layout');
+}
+export async function markExpectedReceived(id: number) {
+  await requireUser('owner');
+  await db()`update expected_receipts set status = 'received' where id = ${id}`;
+  revalidatePath('/', 'layout');
 }

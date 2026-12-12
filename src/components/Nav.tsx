@@ -12,6 +12,7 @@ const OWNER = [
   { href: '/wholesale', label: 'Wholesale' },
   { href: '/customers', label: 'Customers' },
   { href: '/stock', label: 'Stock & invoices' },
+  { href: '/suppliers', label: 'Suppliers' },
   { href: '/bank', label: 'Bank' },
   { href: '/expenses', label: 'Expenses' },
   { href: '/overheads', label: 'Overheads' },

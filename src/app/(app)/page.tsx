@@ -26,6 +26,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const upcoming = dl.filter(d => !d.done && d.date >= addDays(t, -14)).slice(0, 6);
   const dueSoon = stock.inv.filter(i => i.owed > 0 && (i.due_date ?? '9999') <= addDays(t, 30)).slice(0, 6);
   const cashFlow = tt.payout + tt.whatnotPayoutIncome + tt.dealPaymentsIn - tt.stockPaid - tt.expensesPaidCash - tt.labourPaid;
+  // bank: latest statement balance, or the sum of every imported line (statement from account opening)
+  const [bk] = await db()`select (select balance_pence from bank_txns where balance_pence is not null order by date desc, id desc limit 1) bal,
+    (select coalesce(sum(amount_pence),0) from bank_txns)::bigint net, (select max(date)::text from bank_txns) last, (select count(*) from bank_txns)::int n`;
+  const exp = await db()`select date::text, amount_pence, source from expected_receipts where status = 'expected' order by date`;
+  const bankBal = bk.n ? Number(bk.bal ?? bk.net) : null;
+  const expTotal = exp.reduce((a: number, e: any) => a + Number(e.amount_pence), 0);
   const custOwed = (await deals(`d.status <> 'cancelled'`)).reduce((a, d) => a + d.owed, 0);
 
   const tab = (k: string, l: string) => (
@@ -48,7 +54,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <Stat tone={stock.owed ? 'warn' : undefined} label="Owed to suppliers" value={gbp(stock.owed, { dp: false })} sub={stock.overdue.length ? <span className="font-bold text-red">{stock.overdue.length} overdue</span> : 'nothing overdue'} />
         <Stat label="Money tied up in stock" value={gbp(stock.tiedUp, { dp: false })} sub={`${gbp(stock.onHandValue, { dp: false })} on hand (${stock.onHandUnits.toLocaleString('en-GB')} units) + pre-order deposits`} />
         <Stat label="Wholesale customers owe you" value={gbp(custOwed, { dp: false })} tone={custOwed ? 'warn' : undefined} sub={<a href="/wholesale?f=unpaid" className="underline">see unpaid deals</a>} />
-        <Stat label="Cash in minus cash out" value={gbp(cashFlow, { dp: false })} tone={cashFlow >= 0 ? 'good' : 'bad'} sub="payouts and wholesale payments in, less everything paid" />
+        {bankBal != null ? <Stat label="Bank" value={gbp(bankBal, { dp: false })} tone={bankBal >= 0 ? 'good' : 'bad'}
+            sub={<>{`at ${fmtDate(bk.last)}`}{exp.length > 0 && <><br /><b>+{gbp(expTotal, { dp: false })}</b> expected{exp.length === 1 ? ` ${fmtDate(exp[0].date)}` : ` (${exp.length} payments)`}</>}</>} />
+          : <Stat label="Cash in minus cash out" value={gbp(cashFlow, { dp: false })} tone={cashFlow >= 0 ? 'good' : 'bad'} sub="import your bank statement for the real balance" />}
       </Grid></div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

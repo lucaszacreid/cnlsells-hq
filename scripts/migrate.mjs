@@ -152,6 +152,29 @@ alter table settings add column if not exists stock_count_date date;
 alter table settings add column if not exists shelf_cost_pence bigint;
 alter table settings add column if not exists opening_stock_pence bigint default 0;
 
+create table if not exists expected_receipts (
+  id serial primary key, date date not null, amount_pence bigint not null, source text default '', note text default '',
+  status text not null default 'expected', bank_txn_id int, created_at timestamptz default now());
+
+create table if not exists suppliers (
+  id serial primary key, name text not null unique, contact text default '', email text default '', phone text default '',
+  terms_days int, target_cpu_pence bigint, notes text default '', created_at timestamptz default now());
+insert into suppliers (name) select distinct supplier from stock_invoices where supplier <> '' on conflict (name) do nothing;
+
+alter table wholesale_deals add column if not exists stage text not null default 'agreed';
+alter table wholesale_deals add column if not exists supplier text default '';
+alter table wholesale_deals add column if not exists supplier_cpu_pence bigint;
+alter table wholesale_deals add column if not exists expected_date date;
+alter table wholesale_deals add column if not exists track_token text unique;
+alter table wholesale_deals add column if not exists stage_dates jsonb not null default '{}'::jsonb;
+update wholesale_deals set stage = case when status = 'cancelled' then 'cancelled' when status = 'delivered' then 'delivered' else stage end where stage = 'agreed';
+create table if not exists deal_costs (
+  id serial primary key, deal_id int not null references wholesale_deals(id) on delete cascade, kind text not null default 'supplier',
+  description text default '', amount_pence bigint not null, paid_date date, created_at timestamptz default now());
+create table if not exists deal_events (
+  id serial primary key, deal_id int not null references wholesale_deals(id) on delete cascade, at timestamptz default now(),
+  stage text default '', note text default '', public boolean not null default true);
+
 create table if not exists bank_txns (
   id serial primary key, date date not null, description text not null default '', amount_pence bigint not null,
   balance_pence bigint, ext_key text unique, category text default '', status text not null default 'new',

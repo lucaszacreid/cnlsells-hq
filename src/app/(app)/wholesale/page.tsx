@@ -5,6 +5,7 @@ import { gbp, pct } from '@/lib/money';
 import { fmtDate, today } from '@/lib/dates';
 import { PageHeader, Card, Btn, Badge, Empty, Grid, Stat } from '@/components/ui';
 import { payBadge } from '@/components/WholesaleBits';
+import { stageLabel, stageIndex } from '@/lib/dealStages';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +20,8 @@ export default async function Wholesale({ searchParams }: { searchParams: Promis
   const sales = fyDeals.reduce((a, d) => a + d.net, 0), profit = fyDeals.reduce((a, d) => a + d.profit, 0);
   const owed = live.reduce((a, d) => a + d.owed, 0), overdue = live.filter(d => d.owed && d.due_date && d.due_date < t);
   const creditOut = [...bal.values()].reduce((a, v) => a + Math.max(0, v), 0);
-  const rows = all.filter(d => f === 'unpaid' ? d.owed > 0 : f === 'overdue' ? overdue.includes(d) : f === 'undelivered' ? d.status === 'agreed' : true);
+  const open = live.filter(d => stageIndex((d as any).stage) < stageIndex('closed'));
+  const rows = all.filter(d => f === 'open' ? open.includes(d) : f === 'unpaid' ? d.owed > 0 : f === 'overdue' ? overdue.includes(d) : f === 'undelivered' ? d.status === 'agreed' : true);
   const tab = (k: string, l: string, n: number) => <Link href={k === 'all' ? '/wholesale' : `/wholesale?f=${k}`} className={`rounded-full px-4 py-2 text-sm font-bold ${f === k ? 'bg-ink text-white' : 'border border-line bg-white'}`}>{l} <span className="opacity-60">{n}</span></Link>;
   return (
     <>
@@ -31,11 +33,11 @@ export default async function Wholesale({ searchParams }: { searchParams: Promis
         <Stat label="Customers owe you" value={gbp(owed, { dp: false })} tone={overdue.length ? 'bad' : owed ? 'warn' : 'good'} sub={overdue.length ? `${overdue.length} overdue` : 'nothing overdue'} />
         <Stat label="Referral credit outstanding" value={gbp(creditOut, { dp: false })} sub="owed to customers as credit" />
       </Grid>
-      <div className="my-5 flex flex-wrap gap-2">{tab('all', 'All', all.length)}{tab('unpaid', 'Unpaid', live.filter(d => d.owed > 0).length)}{tab('overdue', 'Overdue', overdue.length)}{tab('undelivered', 'Not delivered', live.filter(d => d.status === 'agreed').length)}</div>
+      <div className="my-5 flex flex-wrap gap-2">{tab('all', 'All', all.length)}{tab('open', 'Open deals', open.length)}{tab('unpaid', 'Unpaid', live.filter(d => d.owed > 0).length)}{tab('overdue', 'Overdue', overdue.length)}{tab('undelivered', 'Not delivered', live.filter(d => d.status === 'agreed').length)}</div>
       <Card>
         {rows.length === 0 ? <Empty>No deals here yet. <Link href="/wholesale/new" className="font-bold underline">Record a wholesale deal</Link>.</Empty> : (
           <div className="overflow-x-auto"><table className="t">
-            <thead><tr><th>Date</th><th>Customer</th><th>Deal</th><th className="r">Price</th><th className="r">Profit</th><th className="r">Owed</th><th>Payment</th><th>Delivery</th></tr></thead>
+            <thead><tr><th>Date</th><th>Customer</th><th>Deal</th><th className="r">Price</th><th className="r">Profit</th><th className="r">Owed</th><th>Payment</th><th>Where it's at</th></tr></thead>
             <tbody>{rows.map(d => (
               <tr key={d.id}>
                 <td className="whitespace-nowrap"><Link href={`/wholesale/${d.id}`} className="font-bold hover:underline">{fmtDate(d.date)}</Link><div className="text-[12px] text-taupe">{d.invoice_no}</div></td>
@@ -45,7 +47,7 @@ export default async function Wholesale({ searchParams }: { searchParams: Promis
                 <td className={`r ${d.profit < 0 ? 'text-red' : ''}`}>{d.cost == null ? <Badge tone="warn">no cost</Badge> : gbp(d.profit)}</td>
                 <td className="r font-bold">{d.owed ? gbp(d.owed) : '—'}</td>
                 <td>{payBadge(d)}{d.owed > 0 && d.due_date && <div className="mt-1 text-[12px] text-taupe">due {fmtDate(d.due_date)}</div>}</td>
-                <td>{d.status === 'delivered' ? <Badge tone="good">Delivered</Badge> : d.status === 'cancelled' ? '' : <Badge>To deliver</Badge>}</td>
+                <td>{(() => { const st = (d as any).stage as string; return <><Badge tone={st === 'closed' || st === 'delivered' ? 'good' : st === 'cancelled' ? 'plain' : st === 'offered' ? 'warn' : 'dark'}>{stageLabel(st)}</Badge>{(d as any).expected_date && stageIndex(st) < stageIndex('stock_in') && st !== 'cancelled' && <div className="mt-1 text-[12px] text-taupe">stock due {fmtDate((d as any).expected_date)}</div>}</>; })()}</td>
               </tr>))}</tbody>
           </table></div>)}
       </Card>

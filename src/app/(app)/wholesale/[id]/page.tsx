@@ -10,7 +10,10 @@ import { Submit, ConfirmDelete } from '@/components/client';
 import { Files } from '@/components/Files';
 import { DealEditForm } from '@/components/DealForm';
 import { payBadge } from '@/components/WholesaleBits';
-import { setDealType, updateDeal, deleteDeal, setDealStatus, addDealPayment, deleteDealPayment, addDealStock, removeDealStock, applyCredit, rewardReferrer } from '../actions';
+import { setDealType, updateDeal, deleteDeal, setDealStatus, addDealPayment, deleteDealPayment, addDealStock, removeDealStock, applyCredit, rewardReferrer,
+  setStage, addDealNote, deleteDealEvent, saveSourcing, addDealCost, markCostPaid, deleteDealCost, shareTracker } from '../actions';
+import { STAGES, stageIndex, stageLabel, nextStage } from '@/lib/dealStages';
+import { CopyLink } from '@/components/client';
 
 export default async function DealPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string }> }) {
   await requireUser('owner');
@@ -27,11 +30,25 @@ export default async function DealPage({ params, searchParams }: { params: Promi
   const [bal, s] = await Promise.all([creditBalances(), getSettings()]);
   const myCredit = bal.get(d.customer_id) ?? 0;
   const earned = credits.filter((c: any) => c.kind === 'earned');
+  const costs = await sql`select * from deal_costs where deal_id = ${id} order by id`;
+  const events = await sql`select * from deal_events where deal_id = ${id} order by at desc, id desc`;
+  const suppliers = (await sql`select name from suppliers order by name`).map((r: any) => r.name as string);
+  const dd: any = d;
+  const stage: string = dd.stage || 'agreed', si = stageIndex(stage), nx = nextStage(stage);
+  const dates: Record<string, string> = dd.stage_dates || {};
+  const costTotal = costs.reduce((a: number, c: any) => a + Number(c.amount_pence), 0);
+  const costPaid = costs.filter((c: any) => c.paid_date).reduce((a: number, c: any) => a + Number(c.amount_pence), 0);
+  const supCost = costs.filter((c: any) => c.kind === 'supplier').reduce((a: number, c: any) => a + Number(c.amount_pence), 0);
+  const otherCost = costTotal - supCost;
+  const units = Number(d.units) || 0;
+  const sellCpu = units ? d.net / units : 0, supCpu = dd.supplier_cpu_pence != null ? Number(dd.supplier_cpu_pence) : units && supCost ? supCost / units : null;
+  const profit = d.cost == null ? null : d.net - d.cost;
+  const cashHeld = d.paid - costPaid;
+  const trackUrl = dd.track_token ? `https://cnlsells-hq.vercel.app/track/${dd.track_token}` : null;
   return (
     <>
       <PageHeader title={`${d.invoice_no || 'Deal'} · ${d.customer}`} sub={<>{(d as any).deal_type === 'broker' && <Badge tone="dark">Brokered pre-order</Badge>} {fmtDate(d.date)} · {d.description} {saved && <Badge tone="good">Saved</Badge>}</>}
         actions={<><Btn href={`/wholesale/${id}/invoice`} variant="light">Invoice</Btn>
-          {d.status === 'agreed' && <form action={setDealStatus.bind(null, id, 'delivered')}><Submit variant="light">Mark delivered</Submit></form>}
           <ConfirmDelete action={deleteDeal.bind(null, id)} label="Delete deal" message="Delete this deal, its payments and any referral credit it created?" /></>} />
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat tone="dark" label="Price" value={gbp(d.net)} sub={d.credit_used_pence ? `${gbp(d.total_pence)} less ${gbp(d.credit_used_pence)} credit` : `${d.units || 0} units`} />
@@ -39,6 +56,76 @@ export default async function DealPage({ params, searchParams }: { params: Promi
         <Stat label="Still owed" value={gbp(d.owed)} tone={d.owed ? (d.due_date && d.due_date < today() ? 'bad' : 'warn') : 'good'} sub={d.owed ? `due ${fmtDate(d.due_date)}` : 'settled'} />
         <Stat label="Profit" value={d.cost == null ? '—' : gbp(d.profit)} sub={d.cost == null ? <span className="text-red">add stock cost</span> : `stock cost ${gbp(d.cost)}`} tone={d.cost != null && d.profit < 0 ? 'bad' : undefined} />
       </div>
+      <Card className="mb-6" title="Deal tracker" actions={<span className="flex items-center gap-2">{trackUrl ? <CopyLink url={trackUrl} label="Copy buyer link" /> : <form action={shareTracker.bind(null, id)}><button className="rounded-lg border border-line px-3 py-1.5 text-[13px] font-bold">Create buyer link</button></form>}<Btn href={`/wholesale/${id}/statement`} variant="light">Deal statement</Btn></span>}>
+        {stage === 'cancelled' ? <p className="font-bold text-red">Cancelled{dates.cancelled && ` on ${fmtDate(dates.cancelled)}`}.</p> : <>
+          <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">{STAGES.map((st, i) => (
+            <li key={st.key} className={`rounded-xl border p-3 ${i < si ? 'border-good/40 bg-good/10' : i === si ? 'border-ink bg-ink text-white' : 'border-line bg-paper text-taupe'}`}>
+              <div className="text-[12px] font-bold">{i + 1}. {st.label}</div>
+              <div className="mt-0.5 text-[12px]">{dates[st.key] ? fmtDate(dates[st.key]) : i === stageIndex('stock_in') && dd.expected_date && i > si ? `due ${fmtDate(dd.expected_date)}` : '—'}</div>
+            </li>))}</ol>
+          {nx && <form action={setStage.bind(null, id)} className="mt-4 grid gap-3 sm:grid-cols-[1fr_160px_1.5fr_auto] sm:items-end">
+            <Field label="Move to"><select name="stage" defaultValue={nx.key}>{STAGES.slice(si + 1).map(st => <option key={st.key} value={st.key}>{st.label}</option>)}<option value="cancelled">Cancelled</option></select></Field>
+            <Field label="Date"><input type="date" name="date" defaultValue={today()} /></Field>
+            <Field label="Update for the buyer (optional)"><input name="note" placeholder={nx.key === 'supplier_paid' ? 'e.g. Ordered, due Thursday' : 'e.g. Arrived, ready to collect'} /></Field>
+            <Submit>Update</Submit>
+            <label className="flex items-center gap-2 text-[13px] text-taupe sm:col-span-4"><input type="checkbox" name="private" className="h-4 w-4" /> Keep this note private (buyer won't see it)</label>
+          </form>}
+          {!nx && <p className="mt-3 text-sm font-semibold text-good">Deal complete.</p>}
+        </>}
+      </Card>
+
+      <div className="mb-6 grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <Card title="Sourcing & costs">
+          <form action={saveSourcing.bind(null, id)} className="grid gap-3 sm:grid-cols-5 sm:items-end">
+            <Field label="Supplier" className="sm:col-span-2"><input name="supplier" list="suppliers" defaultValue={dd.supplier || ''} placeholder="e.g. J & N Herz Ltd" /><datalist id="suppliers">{suppliers.map(n => <option key={n} value={n} />)}</datalist></Field>
+            <Field label="Units"><input name="units" inputMode="numeric" defaultValue={units || ''} /></Field>
+            <Field label="Supplier £ / unit"><input name="supplier_cpu" inputMode="decimal" defaultValue={dd.supplier_cpu_pence != null ? pounds(dd.supplier_cpu_pence) : ''} /></Field>
+            <Field label="Buyer £ / unit"><input name="sell_cpu" inputMode="decimal" defaultValue={units ? pounds(Math.round(Number(d.total_pence) / units)) : ''} /></Field>
+            <Field label="Stock expected" className="sm:col-span-2"><input type="date" name="expected_date" defaultValue={dd.expected_date ?? ''} /></Field>
+            <div className="sm:col-span-3 flex items-end"><Submit variant="light">Save</Submit></div>
+          </form>
+          {supCpu != null && units > 0 && <p className="mt-3 text-[14px]">Bump: <b>{gbp(Math.round(sellCpu - supCpu))}</b> a unit on {gbp(Math.round(supCpu))} ({supCpu ? Math.round(((sellCpu - supCpu) / supCpu) * 100) : 0}% markup) · {units} units</p>}
+          <div className="mt-4 border-t border-line pt-4">
+            {costs.length > 0 && <ul className="mb-3 divide-y divide-line rounded-xl border border-line">{costs.map((c: any) => (
+              <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+                <span><Badge tone={c.kind === 'supplier' ? 'dark' : 'plain'}>{c.kind === 'supplier' ? 'Supplier' : c.kind === 'carriage' ? 'Delivery' : 'Other'}</Badge> {c.description}</span>
+                <span className="flex items-center gap-2"><b className="num">{gbp(c.amount_pence)}</b>{c.paid_date ? <span className="text-[12px] text-good">paid {fmtDate(c.paid_date)}</span> : <form action={markCostPaid.bind(null, c.id, id)}><button className="text-[12px] font-bold underline">Mark paid</button></form>}<ConfirmDelete label="×" message="Remove this cost?" action={deleteDealCost.bind(null, c.id, id)} /></span></li>))}</ul>}
+            <form action={addDealCost.bind(null, id)} className="grid gap-3 sm:grid-cols-6 sm:items-end">
+              <Field label="Cost" className="sm:col-span-2"><select name="kind"><option value="supplier">Supplier</option><option value="carriage">Delivery</option><option value="other">Other</option></select></Field>
+              <Field label="What" className="sm:col-span-4"><input name="description" placeholder="e.g. Pallet delivery" /></Field>
+              <Field label="£" className="sm:col-span-2"><input name="amount" inputMode="decimal" required /></Field>
+              <Field label="Paid on (blank = not yet)" className="sm:col-span-3"><input type="date" name="paid_date" /></Field>
+              <Submit variant="light">Add</Submit>
+            </form>
+          </div>
+        </Card>
+        <Card title="Profit breakdown">
+          <table className="t w-full"><tbody>
+            <tr><td>Buyer pays</td><td className="r num">{gbp(d.net)}</td></tr>
+            <tr><td className="text-ink2">Supplier</td><td className="r num text-ink2">−{gbp(supCost || (d.cost ?? 0))}</td></tr>
+            {otherCost > 0 && <tr><td className="text-ink2">Delivery & other</td><td className="r num text-ink2">−{gbp(otherCost)}</td></tr>}
+            <tr className="font-extrabold"><td>Profit</td><td className={`r num ${profit != null && profit < 0 ? 'text-red' : ''}`}>{profit == null ? '—' : gbp(profit)}</td></tr>
+            {profit != null && d.net > 0 && <tr><td className="text-taupe">Margin · per unit</td><td className="r text-taupe">{Math.round((profit / d.net) * 100)}% · {units ? gbp(Math.round(profit / units)) : '—'}</td></tr>}
+          </tbody></table>
+          <div className="mt-4 rounded-xl bg-paper p-3 text-[14px]">
+            <div>Received from buyer: <b>{gbp(d.paid)}</b>{d.owed > 0 && <span className="text-red"> · {gbp(d.owed)} still to come</span>}</div>
+            <div>Paid to supplier & costs: <b>{gbp(costPaid)}</b>{costTotal - costPaid > 0 && <span className="text-red"> · {gbp(costTotal - costPaid)} still to pay</span>}</div>
+            <div className="mt-1 font-bold">{cashHeld >= 0 ? `Holding ${gbp(cashHeld)} of the buyer's money` : `You're ${gbp(-cashHeld)} out of pocket on this deal`}</div>
+          </div>
+        </Card>
+      </div>
+
+      <Card className="mb-6" title="Updates">
+        <form action={addDealNote.bind(null, id)} className="mb-3 flex flex-wrap items-end gap-3">
+          <Field label="Add an update" className="min-w-64 flex-1"><input name="note" placeholder="e.g. Supplier says Tuesday delivery" /></Field>
+          <label className="flex items-center gap-2 pb-3 text-[13px] text-taupe"><input type="checkbox" name="private" className="h-4 w-4" /> Private</label>
+          <Submit variant="light">Add</Submit>
+        </form>
+        {events.length ? <ul className="divide-y divide-line">{events.map((e: any) => (
+          <li key={e.id} className="flex items-start justify-between gap-3 py-2 text-sm"><span><span className="text-taupe">{new Date(e.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' })}</span>{e.stage && <> · <b>{stageLabel(e.stage)}</b></>}{e.note && <> · {e.note}</>} {!e.public && <Badge>private</Badge>}</span>
+            <ConfirmDelete label="×" message="Remove this update?" action={deleteDealEvent.bind(null, e.id)} /></li>))}</ul> : <p className="text-sm text-taupe">No updates yet. Updates (unless private) show on the buyer's tracker link.</p>}
+      </Card>
+
       <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="space-y-6">
           <Card title="Deal details"><DealEditForm action={updateDeal.bind(null, id)} d={d} /></Card>
