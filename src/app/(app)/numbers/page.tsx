@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth';
 import { db } from '@/lib/db';
-import { getSettings, financialYear, invoices, BLENDED } from '@/lib/finance';
+import { getSettings, financialYear, invoices, BLENDED, vatCountdown } from '@/lib/finance';
 import { gbp } from '@/lib/money';
 import { addDays, addMonths, daysBetween, fmtDate, fmtMonth, monthEnd, monthStart, today } from '@/lib/dates';
 import { Card, Field, Badge } from '@/components/ui';
@@ -42,6 +42,7 @@ export default async function Numbers({ searchParams }: { searchParams: Promise<
   const [wnShows] = await sql`select coalesce(sum(gross_pence),0)::bigint t from streams where platform = 'whatnot' and date between ${from} and ${to}`;
   const [bl] = await sql.unsafe(`select ${BLENDED} b`);
   const inv = await invoices();
+  const vat = await vatCountdown();
   // month-to-date and last-30-day run rate, all channels
   const ms = monthStart(t), me = monthEnd(t), d30 = addDays(t, -29);
   const [mtd] = await sql`select (select coalesce(sum(gross_pence),0) from streams where date between ${ms} and ${t})::bigint + (select coalesce(sum(amount_pence),0) from platform_payouts where date between ${ms} and ${t})::bigint + (select coalesce(sum(total_pence - credit_used_pence),0) from wholesale_deals where status <> 'cancelled' and date between ${ms} and ${t})::bigint rev,
@@ -143,6 +144,50 @@ export default async function Numbers({ searchParams }: { searchParams: Promise<
             <span><i className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-gold" />Stock {p2(blended)}</span>
             <span><i className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-[#e07b39]" />TikTok fees {p2(feePerItem)} ({(feeRate * 100).toFixed(1)}%, {feeSource})</span>
             <span><i className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-red" />Running costs {p2(runPerItem)} (expenses + team ÷ items)</span>
+          </div>
+        </div>
+      </section>
+
+      <section className="mt-8 overflow-hidden rounded-3xl border-2 border-ink bg-white">
+        <div className="grid gap-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+          <div className={`p-6 sm:p-8 ${vat.crossed ? 'bg-red text-white' : 'bg-gold text-ink'}`}>
+            <div className="text-sm font-bold uppercase tracking-wide">VAT threshold countdown</div>
+            {vat.crossed ? <>
+              <div className="display mt-2 text-[clamp(48px,8vw,96px)] leading-[.9]">Over £90k</div>
+              <p className="mt-3 text-[15px]">Rolling 12-month sales are {gbp(vat.rolling, { dp: false })}. You must register for VAT within 30 days of the end of the month you went over. Speak to Burgoyne Carey now.</p>
+            </> : <>
+              <div className="display num mt-2 text-[clamp(48px,8vw,96px)] leading-[.9]">{gbp(vat.remaining, { dp: false })}</div>
+              <div className="mt-1 text-lg font-bold">to go before you must register</div>
+              <div className="mt-5 flex items-end gap-3">
+                <div className="display num text-6xl leading-none">{vat.daysLeft ?? '—'}</div>
+                <div className="pb-1 text-[15px] font-semibold leading-tight">{vat.daysLeft != null ? <>days to go, around {fmtDate(vat.when!)}<br /><span className="font-normal">{vat.basis === 'recent' ? "at your last 30 days' pace" : 'at your last 3 months\' average'}</span></> : <>not on course to reach it<br />in the next 3 years</>}</div>
+              </div>
+            </>}
+            <div className="mt-6">
+              <div className="relative h-5 overflow-hidden rounded-full bg-black/15"><div className={`h-full rounded-full ${vat.crossed ? 'bg-white' : 'bg-ink'}`} style={{ width: `${Math.min(100, vat.pct * 100)}%` }} /></div>
+              <div className="mt-1 flex justify-between text-[13px] font-semibold"><span>{gbp(vat.rolling, { dp: false })} in the last 12 months</span><span>{Math.round(vat.pct * 100)}% of £90,000</span></div>
+            </div>
+          </div>
+          <div className="p-6 sm:p-8">
+            <div className="flex flex-wrap items-baseline justify-between gap-2"><div className="text-sm font-semibold text-taupe">Rolling 12-month sales: last year, then projected at {gbp(vat.perMonth, { dp: false })} a month</div>
+              <div className="flex gap-3 text-[12px] text-taupe"><span><i className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-ink align-middle" />actual</span><span><i className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-taupe-l align-middle" />projected</span></div></div>
+            {(() => { const all = [...vat.past, ...vat.future]; const top = Math.max(9_000_000, ...all.map(x => x.rolling)) * 1.05; return <>
+              <div className="relative mt-4 h-48">
+                <div className="absolute inset-x-0 z-10 border-t-2 border-dashed border-red" style={{ bottom: `${(9_000_000 / top) * 100}%` }}><span className="absolute -top-5 left-0 bg-white px-1 text-[11px] font-bold text-red">£90k: must register</span></div>
+                <div className="flex h-full items-end gap-[3px]">{all.map((x, i) => (
+                  <div key={x.month} className="flex h-full min-w-0 flex-1 flex-col justify-end" title={`${x.label}: ${gbp(x.rolling, { dp: false })}${x.projected ? ' (projected)' : ''}`}>
+                    <div className={`rounded-t-sm ${x.rolling >= 9_000_000 ? 'bg-red' : x.projected ? 'bg-taupe-l' : 'bg-ink'} ${i === vat.past.length - 1 ? 'ring-2 ring-gold' : ''}`} style={{ height: `${Math.max(1, (x.rolling / top) * 100)}%` }} />
+                  </div>))}</div>
+              </div>
+              <div className="mt-1 flex gap-[3px]">{all.map((x, i) => <div key={x.month} className={`min-w-0 flex-1 text-center text-[10px] ${i === vat.past.length - 1 ? 'font-bold text-ink' : 'text-taupe'}`}>{i === vat.past.length - 1 ? 'Now' : i % 3 === 0 && Math.abs(i - (vat.past.length - 1)) > 1 ? x.label : ''}</div>)}</div>
+            </>; })()}
+            <ul className="mt-5 space-y-2 text-[14px] text-ink2">
+              <li><b className="text-ink">How it works:</b> HMRC looks at your sales over any rolling 12 months. Each month, that month's sales are added and the month from a year ago drops off.</li>
+              <li><b className="text-ink">Two paces:</b> at your last 30 days ({gbp(vat.perDay30 * 30.4, { dp: false })} a month) you'd use up the remaining {gbp(vat.remaining, { dp: false })} in about <b className="text-ink">{vat.daysAtPace ?? '—'} days</b>; at your 3-month average ({gbp(vat.perMonth, { dp: false })} a month) you'd cross {vat.crossMonth ? <>in <b className="text-ink">{fmtMonth(vat.crossMonth)}</b></> : <b className="text-ink">not within 3 years</b>}. Averaging under {gbp(vat.safeMonthly, { dp: false })} a month over any 12 keeps you below it.</li>
+              <li><b className="text-ink">If you go over:</b> tell HMRC within 30 days of the end of the month you went over, and charge VAT from the first day of the month after that. Separately, if you expect more than £90k in the next 30 days alone (a huge wholesale deal), you must register straight away.</li>
+              <li><b className="text-ink">When you register,</b> VAT is charged on standard-rated sales: about a sixth of the price goes to HMRC (children's clothes are usually zero-rated). On {gbp(vat.perMonth, { dp: false })} a month that could be up to {gbp(vat.perMonth / 6, { dp: false })} a month, so plan prices with Burgoyne Carey before you reach it.</li>
+            </ul>
+            <p className="mt-3 text-[12px] text-taupe">Counts TikTok and Whatnot sales (GMV) and wholesale deals. If Whatnot only has payouts imported (not shows), those are used, which slightly understates sales. Not tax advice: check the figure with Burgoyne Carey as you get close.</p>
           </div>
         </div>
       </section>

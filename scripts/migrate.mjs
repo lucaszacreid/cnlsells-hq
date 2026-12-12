@@ -133,6 +133,12 @@ alter table wholesale_deals add column if not exists deal_type text not null def
 
 alter table streams add column if not exists platform text not null default 'tiktok';
 
+create table if not exists bank_txns (
+  id serial primary key, date date not null, description text not null default '', amount_pence bigint not null,
+  balance_pence bigint, ext_key text unique, category text default '', status text not null default 'new',
+  link_type text default '', link_id int, note text default '', created_at timestamptz default now());
+create index if not exists bank_txns_date on bank_txns(date);
+
 create table if not exists deadlines_done (key text primary key, done_at timestamptz default now());
 create table if not exists custom_deadlines (
   id serial primary key, title text not null, date date not null, notes text default '', done boolean default false);

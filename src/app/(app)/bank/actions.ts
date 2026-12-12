@@ -1,0 +1,121 @@
+'use server';
+import { revalidatePath } from 'next/cache';
+import { db } from '@/lib/db';
+import { requireUser } from '@/lib/auth';
+import { addDays } from '@/lib/dates';
+import { suggest, type Ctx } from '@/lib/bankRules';
+import type { BankRow } from '@/lib/bankImport';
+
+async function context(): Promise<Ctx> {
+  const sql = db();
+  const suppliers = await sql`select i.id, i.supplier, (i.total_pence - coalesce((select sum(amount_pence) from invoice_payments p where p.invoice_id = i.id),0))::bigint owed from stock_invoices i order by i.order_date desc`;
+  const customers = await sql`select c.id, c.name, coalesce(c.business,'') business,
+    coalesce((select sum(d.total_pence - d.credit_used_pence - coalesce((select sum(amount_pence) from deal_payments p where p.deal_id = d.id),0)) from wholesale_deals d where d.customer_id = c.id and d.status <> 'cancelled'),0)::bigint owed from customers c`;
+  const people = await sql`select id, name from people`;
+  const overheads = await sql`select id, name, amount_pence from overheads where active`;
+  return { suppliers, customers, people, overheads } as any;
+}
+
+export async function importBank(rows: BankRow[]) {
+  await requireUser('owner');
+  const sql = db();
+  const ctx = await context();
+  let added = 0, skipped = 0;
+  for (const r of rows) {
+    const s = suggest(r, ctx);
+    const res = await sql`insert into bank_txns (date, description, amount_pence, balance_pence, ext_key, category, note)
+      values (${r.date}, ${r.description}, ${r.amount_pence}, ${r.balance_pence}, ${r.ext_key}, ${s.value}, ${s.why}) on conflict (ext_key) do nothing returning id`;
+    res.length ? added++ : skipped++;
+  }
+  // latest balance on the statement becomes the cash figure on the dashboard
+  const [last] = await sql`select date, balance_pence from bank_txns where balance_pence is not null order by date desc, id desc limit 1`;
+  if (last) await sql`update settings set cash_balance_pence = ${last.balance_pence}, cash_balance_date = ${last.date}`;
+  revalidatePath('/', 'layout');
+  return { added, skipped };
+}
+
+export async function setCategory(id: number, category: string) {
+  await requireUser('owner');
+  await db()`update bank_txns set category = ${category}, note = '' where id = ${id} and status = 'new'`;
+  revalidatePath('/bank');
+}
+
+/** Turns one bank line into the right record. Links to an existing record instead when one already matches (no double counting). */
+async function recordOne(id: number) {
+  const sql = db();
+  const [t] = await sql`select * from bank_txns where id = ${id} and status = 'new'`;
+  if (!t || !t.category) return false;
+  const amt = Math.abs(Number(t.amount_pence)), [kind, ref] = String(t.category).split(/:(.*)/s);
+  const near = (d: string, n: number) => [addDays(d, -n), addDays(d, n)];
+  const [from, to] = near(t.date, 4);
+  let link_type = kind, link_id: number | null = null, status = 'recorded';
+  const supplier = String(t.description).split(' · ')[0].slice(0, 80);
+
+  if (kind === 'exp' || kind === 'oh') {
+    let category = ref, overhead_id: number | null = null;
+    if (kind === 'oh') { const [o] = await sql`select id, category from overheads where id = ${Number(ref)}`; category = o?.category || 'Overheads'; overhead_id = o?.id ?? null; }
+    const [ex] = await sql`select id from expenses where amount_pence = ${amt} and date between ${from} and ${to} and id not in (select link_id from bank_txns where link_type in ('exp','oh') and link_id is not null) limit 1`;
+    if (ex) link_id = ex.id;
+    else { const [n] = await sql`insert into expenses (date, category, supplier, description, amount_pence, method, overhead_id) values (${t.date}, ${category}, ${supplier}, ${'From bank statement'}, ${amt}, ${'Bank'}, ${overhead_id}) returning id`; link_id = n.id; }
+  } else if (kind === 'stock') {
+    const [p] = await sql`select id from invoice_payments where invoice_id = ${Number(ref)} and amount_pence = ${amt} and date between ${addDays(t.date, -7)} and ${addDays(t.date, 7)} limit 1`;
+    if (p) link_id = p.id;
+    else { const [n] = await sql`insert into invoice_payments (invoice_id, date, amount_pence, method, note) values (${Number(ref)}, ${t.date}, ${amt}, ${'Bank'}, ${'From bank statement'}) returning id`; link_id = n.id; }
+  } else if (kind === 'cust') {
+    const deals = await sql`select d.id, (d.total_pence - d.credit_used_pence - coalesce((select sum(amount_pence) from deal_payments p where p.deal_id = d.id),0))::bigint owed
+      from wholesale_deals d where d.customer_id = ${Number(ref)} and d.status <> 'cancelled' order by d.date`;
+    const already = await sql`select p.id from deal_payments p join wholesale_deals d on d.id = p.deal_id where d.customer_id = ${Number(ref)} and p.amount_pence = ${amt} and p.date between ${from} and ${to} limit 1`;
+    if (already.length) link_id = already[0].id;
+    else {
+      const deal = deals.find((d: any) => Number(d.owed) === amt) || deals.find((d: any) => Number(d.owed) > 0) || deals.at(-1);
+      if (!deal) return false;
+      const [n] = await sql`insert into deal_payments (deal_id, date, amount_pence, method, note) values (${deal.id}, ${t.date}, ${amt}, ${'Bank'}, ${'From bank statement'}) returning id`; link_id = n.id;
+    }
+  } else if (kind === 'team') {
+    // mark their unpaid shifts as paid; if there are none, log the payment as a paid shift so labour shows in the profit numbers
+    const unpaid = await sql`select id, pay_pence from shifts where person_id = ${Number(ref)} and not paid and date <= ${t.date} order by date`;
+    let left = amt; const ids: number[] = [];
+    for (const s of unpaid) { if (Number(s.pay_pence) <= left) { ids.push(s.id); left -= Number(s.pay_pence); } }
+    if (ids.length) await sql`update shifts set paid = true, paid_date = ${t.date} where id in ${sql(ids)}`;
+    if (left > 0 && !ids.length) { const [n] = await sql`insert into shifts (person_id, date, hours, pay_pence, paid, paid_date, notes) values (${Number(ref)}, ${t.date}, 0, ${left}, true, ${t.date}, ${'Paid from bank (no shift logged)'}) returning id`; link_id = n.id; }
+  } else if (kind === 'whatnot') {
+    const [p] = await sql`select id from platform_payouts where platform = 'whatnot' and amount_pence = ${amt} and date between ${addDays(t.date, -6)} and ${addDays(t.date, 2)} limit 1`;
+    if (p) link_id = p.id;
+    else { const [n] = await sql`insert into platform_payouts (platform, amount_pence, date, status, ext_key, notes) values ('whatnot', ${amt}, ${t.date}, 'Completed', ${'bank:' + t.ext_key}, 'From bank statement') on conflict (ext_key) do nothing returning id`; link_id = n?.id ?? null; }
+  } else if (kind === 'ignore' || kind === 'transfer') status = 'ignored';
+  // tiktok, tax, director, refund, other: sorted for the cash picture only (sales come from your stream imports)
+  await sql`update bank_txns set status = ${status}, link_type = ${link_type}, link_id = ${link_id} where id = ${id}`;
+  return true;
+}
+
+export async function recordTxn(id: number) { await requireUser('owner'); await recordOne(id); revalidatePath('/', 'layout'); }
+export async function recordAll() {
+  await requireUser('owner');
+  const rows = await db()`select id from bank_txns where status = 'new' and category <> '' order by date`;
+  let n = 0; for (const r of rows) if (await recordOne(r.id)) n++;
+  revalidatePath('/', 'layout');
+  return n;
+}
+export async function undoTxn(id: number) {
+  await requireUser('owner');
+  const sql = db();
+  const [t] = await sql`select * from bank_txns where id = ${id}`;
+  if (!t) return;
+  // only remove records this bank line created
+  if (t.link_id) {
+    if (t.link_type === 'exp' || t.link_type === 'oh') await sql`delete from expenses where id = ${t.link_id} and description = 'From bank statement'`;
+    if (t.link_type === 'stock') await sql`delete from invoice_payments where id = ${t.link_id} and note = 'From bank statement'`;
+    if (t.link_type === 'cust') await sql`delete from deal_payments where id = ${t.link_id} and note = 'From bank statement'`;
+    if (t.link_type === 'whatnot') await sql`delete from platform_payouts where id = ${t.link_id} and notes = 'From bank statement'`;
+    if (t.link_type === 'team') await sql`delete from shifts where id = ${t.link_id} and notes = 'Paid from bank (no shift logged)'`;
+  }
+  await sql`update bank_txns set status = 'new', link_type = '', link_id = null where id = ${id}`;
+  revalidatePath('/', 'layout');
+}
+export async function deleteAllBank() {
+  await requireUser('owner');
+  const n = await db()`select count(*)::int c from bank_txns where status <> 'new'`;
+  if (n[0].c > 0) throw new Error('Undo recorded lines first');
+  await db()`delete from bank_txns`;
+  revalidatePath('/bank');
+}

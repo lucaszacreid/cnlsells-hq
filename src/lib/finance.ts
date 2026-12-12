@@ -1,6 +1,6 @@
 import 'server-only';
 import { db } from './db';
-import { addDays, addMonths, iso, monthStart, parse, today } from './dates';
+import { addDays, addMonths, daysBetween, iso, monthStart, parse, today } from './dates';
 
 export const VAT_THRESHOLD = 9_000_000; // £90,000 in pence (rolling 12 months, from 1 April 2024; unchanged for 2026/27)
 
@@ -204,4 +204,40 @@ export async function creditBalances(): Promise<Map<number, number>> {
 /** The referral credit the business gives for a referred customer's deal, from Settings. */
 export function referralAmount(s: Settings, dealNetPence: number) {
   return s.referral_mode === 'percent' ? Math.round(dealNetPence * Number(s.referral_value) / 100) : Math.round(Number(s.referral_value) * 100);
+}
+
+/** VAT countdown: rolling 12-month sales for the past year, projected forward, plus a days-left estimate at two paces. */
+export async function vatCountdown(asOf = today()) {
+  const v = await vatStatus(asOf);
+  const m = await monthly(24, asOf);
+  const sql = db();
+  const [d30] = await sql`select (select coalesce(sum(gross_pence),0) from streams where date > ${addDays(asOf, -30)} and date <= ${asOf})::bigint
+    + (select coalesce(sum(total_pence - credit_used_pence),0) from wholesale_deals where status <> 'cancelled' and date > ${addDays(asOf, -30)} and date <= ${asOf})::bigint t`;
+  const perDay30 = (Number(d30.t) || 0) / 30;
+  // pace = average of the last 3 complete months (this month is only part-way through)
+  const full = m.slice(-4, -1).map(x => x.gross);
+  const perMonth = Math.round(full.reduce((a, x) => a + x, 0) / 3) || Math.round(perDay30 * 30.4);
+  const roll = (arr: number[], end: number) => arr.slice(Math.max(0, end - 11), end + 1).reduce((a, x) => a + x, 0);
+  const g = m.map(x => x.gross);
+  const past = m.slice(12).map((x, i) => ({ month: x.month + '-01', label: parse(x.month + '-01').toLocaleDateString('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' }), rolling: roll(g, i + 12), projected: false }));
+  past[past.length - 1].rolling = v.rolling; // today's exact figure
+  // project: each future month adds the pace and drops the month from a year before
+  let window = g.slice(-12); window[11] = Math.max(window[11], perMonth); // assume this month finishes at least at pace
+  const future: typeof past = [];
+  let crossMonth: string | null = v.crossed ? monthStart(asOf) : null;
+  for (let i = 1; i <= 36; i++) {
+    window = [...window.slice(1), perMonth];
+    const mm = addMonths(monthStart(asOf), i), t = window.reduce((a, x) => a + x, 0);
+    if (i <= 12) future.push({ month: mm, label: parse(mm).toLocaleDateString('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' }), rolling: t, projected: true });
+    if (!crossMonth && t >= VAT_THRESHOLD) crossMonth = mm;
+  }
+  const crossDate = crossMonth && !v.crossed ? addDays(addMonths(crossMonth, 1), -1) : null; // the month it happens in, worst case its last day
+  const daysToCross = crossDate ? Math.max(0, daysBetween(asOf, crossDate)) : null;
+  const daysAtPace = perDay30 > 0 && !v.crossed ? Math.ceil(v.remaining / perDay30) : null;
+  // headline uses whichever is sooner, so it errs on the side of warning you early
+  const useRecent = daysAtPace != null && (daysToCross == null || daysAtPace < daysToCross);
+  const daysLeft = useRecent ? daysAtPace : daysToCross;
+  const when = daysLeft != null ? addDays(asOf, daysLeft) : null;
+  const safeMonthly = Math.floor(VAT_THRESHOLD / 12);
+  return { ...v, past, future, perMonth, perDay30, daysLeft, when, basis: useRecent ? 'recent' as const : 'average' as const, daysToCross, crossMonth, daysAtPace, safeMonthly };
 }
