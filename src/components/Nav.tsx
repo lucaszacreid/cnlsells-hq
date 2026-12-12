@@ -6,6 +6,7 @@ import { useState } from 'react';
 const OWNER = [
   { href: '/', label: 'Dashboard' },
   { href: '/numbers', label: 'The numbers' },
+  { href: '/insights', label: 'Profit & insights' },
   { href: '/pick-pack', label: 'Pick & Pack' },
   { href: '/sales', label: 'Sales & streams' },
   { href: '/wholesale', label: 'Wholesale' },

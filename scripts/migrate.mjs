@@ -144,6 +144,12 @@ alter table settings alter column legal_name set default 'BUTTERFLYBRANDS LTD';
 update settings set legal_name = 'BUTTERFLYBRANDS LTD' where legal_name is null or legal_name ilike 'cnl sells%';
 update settings set business_name = 'Butterflybrands' where business_name is null or business_name ilike 'cnl sells%';
 
+alter table stock_invoice_lines add column if not exists sold_as int not null default 1;
+alter table settings add column if not exists target_margin numeric(5,2) default 50;
+alter table settings add column if not exists margin_basis text default 'stock';
+alter table settings add column if not exists stock_count int;
+alter table settings add column if not exists stock_count_date date;
+
 create table if not exists bank_txns (
   id serial primary key, date date not null, description text not null default '', amount_pence bigint not null,
   balance_pence bigint, ext_key text unique, category text default '', status text not null default 'new',

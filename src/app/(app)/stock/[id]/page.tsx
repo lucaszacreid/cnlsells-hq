@@ -9,6 +9,7 @@ import { InvoiceForm } from '@/components/InvoiceForm';
 import { Submit, ConfirmDelete } from '@/components/client';
 import { Files } from '@/components/Files';
 import { updateInvoice, deleteInvoice, addPayment, deletePayment, markReceived } from '../actions';
+import { setSoldAs } from '../../insights/actions';
 
 export default async function InvoicePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string }> }) {
   await requireUser('owner');
@@ -46,13 +47,14 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
         <div className="space-y-6">
           {lines.length > 0 && <Card title="Items on this invoice">
             <div className="overflow-x-auto"><table className="t">
-              <thead><tr><th>Code</th><th>Description</th><th className="r">Qty</th><th className="r">Unit</th><th className="r">Net</th><th className="r">VAT</th><th className="r">Cost each*</th></tr></thead>
+              <thead><tr><th>Code</th><th>Description</th><th className="r">Qty</th><th className="r">Unit</th><th className="r">Net</th><th className="r">VAT</th><th className="r">Cost each*</th><th className="r">Sold as</th></tr></thead>
               <tbody>{lines.map((l: any) => (
                 <tr key={l.id} className={l.is_charge ? 'text-taupe' : ''}><td>{l.sku}</td><td>{l.description}{l.is_charge && ' (not stock)'}</td><td className="r">{Number(l.qty)}</td><td className="r">{gbp(l.unit_pence)}</td><td className="r">{gbp(l.net_pence)}</td><td className="r">{gbp(l.vat_pence)}</td>
-                  <td className="r font-bold">{l.is_charge || !Number(l.qty) ? '' : gbp(Math.round((Number(l.net_pence) + Number(l.vat_pence)) / Number(l.qty)))}</td></tr>))}
-                <tr className="font-extrabold"><td colSpan={4}>Total</td><td className="r">{gbp((i as any).net_pence ?? 0)}</td><td className="r">{gbp((i as any).vat_pence ?? 0)}</td><td className="r">{gbp(i.total_pence)}</td></tr></tbody>
+                  <td className="r font-bold">{l.is_charge || !Number(l.qty) ? '' : gbp(Math.round((Number(l.net_pence) + Number(l.vat_pence)) / Number(l.qty) / (Number(l.sold_as) || 1)))}</td>
+                  <td className="r">{!l.is_charge && <form action={setSoldAs.bind(null, l.id, id)} className="flex items-center justify-end gap-1"><select name="sold_as" defaultValue={String(l.sold_as || 1)} className="!min-h-8 !w-16 !px-1 !py-0 text-[13px]">{[1, 2, 3, 4, 5, 6, 8, 10, 12].map(n => <option key={n} value={n}>{n === 1 ? '1' : `×${n}`}</option>)}</select><button className="rounded-md border border-line px-2 py-1 text-[12px] font-bold">Set</button></form>}</td></tr>))}
+                <tr className="font-extrabold"><td colSpan={4}>Total</td><td className="r">{gbp((i as any).net_pence ?? 0)}</td><td className="r">{gbp((i as any).vat_pence ?? 0)}</td><td className="r">{gbp(i.total_pence)}</td><td></td></tr></tbody>
             </table></div>
-            <p className="mt-2 text-[12px] text-taupe">*Line price incl. VAT. You're not VAT registered, so VAT is part of what the stock costs you. Carriage is spread across all items in your blended cost.</p>
+            <p className="mt-2 text-[12px] text-taupe">*Line price incl. VAT. You're not VAT registered, so VAT is part of what the stock costs you. Carriage is spread across all items in your blended cost. <b>Sold as</b>: if you split a pack into separate lots (a 5-pack sold as 5 single pairs), set ×5 and the item count and cost per item update everywhere.</p>
           </Card>}
           <Card title="Details"><InvoiceForm action={updateInvoice.bind(null, id)} i={i} suppliers={sup} /></Card>
         </div>
