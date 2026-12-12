@@ -51,7 +51,7 @@ export async function insights(asOf = today()) {
       least(i.order_date, coalesce(i.received_date, i.order_date),
         (select min(b.date) from bank_txns b where b.amount_pence < 0 and abs(-b.amount_pence - i.total_pence) <= 100
            and lower(regexp_replace(b.description, '[^a-zA-Z0-9]', '', 'g')) like '%' || lower(regexp_replace(i.supplier, '[^a-zA-Z0-9]', '', 'g')) || '%'))::text d
-    from stock_invoices i where i.units > 0`;
+    from stock_invoices i where i.units > 0 and i.status = 'received'`;
   invs.sort((a: any, b: any) => (a.d < b.d ? -1 : a.d > b.d ? 1 : a.id - b.id));
   const streams = await sql`select id, date, title, platform, start_at, duration_mins, items_sold, gross_pence, fees_pence, shipping_pence, refunds_pence, cogs_pence
     from streams where items_sold > 0 and date <= ${asOf} order by date, start_at nulls first, id`;
