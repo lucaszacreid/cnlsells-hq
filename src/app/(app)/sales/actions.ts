@@ -75,10 +75,19 @@ export async function importStreams(rows: import('@/lib/tiktokImport').LiveRow[]
       updated++; continue;
     }
     // a stream already created from Pick & Pack on the same day: attach the TikTok stats to it rather than duplicating
-    const sameDay = await sql`select id from streams where date = ${date} and room_id is null and platform = 'tiktok'`;
+    const sameDay = await sql`select id, items_sold from streams where date = ${date} and room_id is null and platform = 'tiktok'`;
     const roomsThatDay = rows.filter(x => x.date === date).length;
-    if (sameDay.length === 1 && roomsThatDay === 1) {
-      await sql`update streams set ${sql(stats)}, title = case when title = '' or title like 'Live auction%' then ${title} else title end where id = ${sameDay[0].id}`;
+    // one room that day: it's that stream. Several rooms: match the Pick & Pack stream to the room with the closest item count.
+    const pick = sameDay.length === 1 && roomsThatDay === 1 ? sameDay[0]
+      : sameDay.map((p: any) => ({ p, diff: Math.abs(Number(p.items_sold) - items) })).filter(x => x.diff <= Math.max(5, items * 0.15))
+          .filter(x => rows.filter(o => o.date === date).every(o => o === r || Math.abs(Number(x.p.items_sold) - Math.round(Number(o.items_sold) || 0)) >= x.diff)).sort((a, b) => a.diff - b.diff)[0]?.p;
+    if (pick && items > 0) {
+      // TikTok's own GMV replaces the label total so the HQ matches TikTok's figures
+      await sql`update streams set ${sql(stats)}, gross_pence = ${gross}, source = 'tiktok', title = case when title = '' or title like 'Live auction%' then ${title} else title end where id = ${pick.id}`;
+      merged++; continue;
+    }
+    if (pick && sameDay.length === 1 && roomsThatDay === 1) {
+      await sql`update streams set ${sql(stats)}, title = case when title = '' or title like 'Live auction%' then ${title} else title end where id = ${pick.id}`;
       merged++; continue;
     }
     await sql`insert into streams ${sql({ ...stats, date, title, items_sold: items, gross_pence: gross, source: 'tiktok', platform: 'tiktok', notes: 'Imported from TikTok LIVE data. Add fees, payout and stock cost from the settlement.' })}`;

@@ -22,7 +22,7 @@ export function ImportStreams({ known, pickpackDates, save, saveWhatnot, knownPa
   const wn = useMemo(() => (isWhatnot ? parseWhatnot(text) : { rows: [] as Payout[], errors: [] as string[] }), [text, isWhatnot]);
 
   const kp = new Set(knownPayouts);
-  const isTikTok = /room id/i.test(text) && /start time/i.test(text);
+  const isTikTok = (/(room id|\bid\b)/i.test(text) && /start time/i.test(text)) || /ID:\s*\d{12,}/.test(text);
   const { rows, errors } = useMemo(() => (isTikTok ? parseLiveExport(text) : { rows: [] as LiveRow[], errors: [] as string[] }), [text, isTikTok]);
   const gen = useMemo(() => (text.trim() && !isWhatnot && !isTikTok ? parseGeneric(text) : null), [text, isWhatnot, isTikTok]);
   const [fields, setFields] = useState<Field[] | null>(null);
