@@ -34,7 +34,7 @@ export async function baseline() {
   const feeRate = N(fr.g) ? N(fr.f) / N(fr.g) : s.fee_pct != null ? Number(s.fee_pct) / 100 : 0;
   const [unsettled] = await sql`select count(*)::int n from streams where fees_pence + shipping_pence = 0 and date < ${addDays(t, -14)}`;
   const since = addDays(t, -55);
-  const [lab] = await sql`select coalesce(sum(pay_pence),0)::bigint t from shifts where date > ${since}`;
+  const [lab] = await sql`select coalesce(sum(pay_pence),0)::bigint t from shifts s join people p on p.id = s.person_id where p.active and s.date > ${since}`;
   const [oth] = await sql`select coalesce(sum(amount_pence),0)::bigint t from expenses where date > ${since} and overhead_id is null`;
   const [buy] = await sql`select coalesce(sum(amount_pence),0)::bigint t from invoice_payments where date > ${since}`;
   const [bl] = await sql.unsafe(`select ${BLENDED} b`);
