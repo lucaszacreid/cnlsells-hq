@@ -61,7 +61,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <div className="my-4 h-4 overflow-hidden rounded-full bg-paper"><div className={`h-full rounded-full ${vat.crossed ? 'bg-red' : vat.pct > 0.8 ? 'bg-gold' : 'bg-ink'}`} style={{ width: `${Math.min(100, vat.pct * 100)}%` }} /></div>
           <ul className="space-y-1 text-[14px]">
             <li><b>{gbp(vat.remaining, { dp: false })}</b> left before you must register</li>
-            <li>Recent average: <b>{gbp(vat.monthlyAvg, { dp: false })}</b> a month</li>
+            <li>Average pace: <b>{gbp(vat.monthlyAvg, { dp: false })}</b> a month</li>
             <li>{vat.crossed ? <b className="text-red">Register within 30 days of the end of the month you went over.</b> : vat.projected ? <>On current pace you'd reach it around <b>{fmtDate(vat.projected)}</b>.</> : 'Not on course to reach it in the next 3 years.'}</li>
           </ul>
         </Card>

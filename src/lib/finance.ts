@@ -21,7 +21,13 @@ export function financialYear(s: Settings, date = today()) {
   const mk = (yy: number) => { const last = new Date(Date.UTC(yy, s.year_end_month, 0)).getUTCDate(); return iso(new Date(Date.UTC(yy, s.year_end_month - 1, Math.min(s.year_end_day, last)))); };
   let end = mk(y);
   if (end < date) end = mk(y + 1);
-  const start = addDays(mk(Number(end.slice(0, 4)) - 1), 1);
+  let start = addDays(mk(Number(end.slice(0, 4)) - 1), 1);
+  // first period runs from incorporation to the first year end (can be up to ~13 months)
+  const inc = (s as any).incorporation_date as string | null;
+  if (inc && inc <= date) {
+    const anniv = addMonths(inc, 12); const firstEnd = iso(new Date(Date.UTC(Number(anniv.slice(0, 4)), Number(anniv.slice(5, 7)), 0)));
+    if (date <= firstEnd) return { start: inc, end: firstEnd };
+  }
   return { start, end };
 }
 
@@ -162,7 +168,13 @@ export async function vatStatus(asOf = today()) {
   const [wn] = await db()<{ t: number }[]>`select coalesce(sum(amount_pence),0)::bigint t from platform_payouts where date between ${from} and ${asOf} and not exists (select 1 from streams where platform = 'whatnot')`;
   const rolling = (Number(r.t) || 0) + (Number(w.t) || 0) + (Number(wn.t) || 0);
   const m = await monthly(12, asOf);
-  const recent = m.slice(-3).reduce((a, x) => a + x.gross, 0) / 3;
+  // pace = sales per day since you started trading (or the last 90 days), so a new company isn't averaged with empty months
+  const inc = ((await getSettings()) as any).incorporation_date as string | null;
+  const [fs] = await db()`select least((select min(date) from streams where date >= ${from}), (select min(date) from wholesale_deals where status <> 'cancelled' and date >= ${from}))::text d`;
+  const startActive = [inc || '', fs?.d || asOf, addDays(asOf, -89)].sort().at(-1)!;
+  const [act] = await db()`select (select coalesce(sum(gross_pence),0) from streams where date between ${startActive} and ${asOf})::bigint
+    + (select coalesce(sum(total_pence - credit_used_pence),0) from wholesale_deals where status <> 'cancelled' and date between ${startActive} and ${asOf})::bigint t`;
+  const recent = (Number(act.t) || 0) / Math.max(1, daysBetween(startActive, asOf) + 1) * 30.4;
   let projected: string | null = null;
   if (rolling < VAT_THRESHOLD && recent > 0) {
     // roll the window forward month by month: add the recent average, drop the oldest month
@@ -215,8 +227,7 @@ export async function vatCountdown(asOf = today()) {
     + (select coalesce(sum(total_pence - credit_used_pence),0) from wholesale_deals where status <> 'cancelled' and date > ${addDays(asOf, -30)} and date <= ${asOf})::bigint t`;
   const perDay30 = (Number(d30.t) || 0) / 30;
   // pace = average of the last 3 complete months (this month is only part-way through)
-  const full = m.slice(-4, -1).map(x => x.gross);
-  const perMonth = Math.round(full.reduce((a, x) => a + x, 0) / 3) || Math.round(perDay30 * 30.4);
+  const perMonth = v.monthlyAvg || Math.round(perDay30 * 30.4);
   const roll = (arr: number[], end: number) => arr.slice(Math.max(0, end - 11), end + 1).reduce((a, x) => a + x, 0);
   const g = m.map(x => x.gross);
   const past = m.slice(12).map((x, i) => ({ month: x.month + '-01', label: parse(x.month + '-01').toLocaleDateString('en-GB', { month: 'short', year: '2-digit', timeZone: 'UTC' }), rolling: roll(g, i + 12), projected: false }));

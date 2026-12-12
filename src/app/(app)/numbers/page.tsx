@@ -160,7 +160,7 @@ export default async function Numbers({ searchParams }: { searchParams: Promise<
               <div className="mt-1 text-lg font-bold">to go before you must register</div>
               <div className="mt-5 flex items-end gap-3">
                 <div className="display num text-6xl leading-none">{vat.daysLeft ?? '—'}</div>
-                <div className="pb-1 text-[15px] font-semibold leading-tight">{vat.daysLeft != null ? <>days to go, around {fmtDate(vat.when!)}<br /><span className="font-normal">{vat.basis === 'recent' ? "at your last 30 days' pace" : 'at your last 3 months\' average'}</span></> : <>not on course to reach it<br />in the next 3 years</>}</div>
+                <div className="pb-1 text-[15px] font-semibold leading-tight">{vat.daysLeft != null ? <>days to go, around {fmtDate(vat.when!)}<br /><span className="font-normal">{vat.basis === 'recent' ? "at your last 30 days' pace" : 'at your average pace so far'}</span></> : <>not on course to reach it<br />in the next 3 years</>}</div>
               </div>
             </>}
             <div className="mt-6">
@@ -183,7 +183,7 @@ export default async function Numbers({ searchParams }: { searchParams: Promise<
             </>; })()}
             <ul className="mt-5 space-y-2 text-[14px] text-ink2">
               <li><b className="text-ink">How it works:</b> HMRC looks at your sales over any rolling 12 months. Each month, that month's sales are added and the month from a year ago drops off.</li>
-              <li><b className="text-ink">Two paces:</b> at your last 30 days ({gbp(vat.perDay30 * 30.4, { dp: false })} a month) you'd use up the remaining {gbp(vat.remaining, { dp: false })} in about <b className="text-ink">{vat.daysAtPace ?? '—'} days</b>; at your 3-month average ({gbp(vat.perMonth, { dp: false })} a month) you'd cross {vat.crossMonth ? <>in <b className="text-ink">{fmtMonth(vat.crossMonth)}</b></> : <b className="text-ink">not within 3 years</b>}. Averaging under {gbp(vat.safeMonthly, { dp: false })} a month over any 12 keeps you below it.</li>
+              <li><b className="text-ink">Two paces:</b> at your last 30 days ({gbp(vat.perDay30 * 30.4, { dp: false })} a month) you'd use up the remaining {gbp(vat.remaining, { dp: false })} in about <b className="text-ink">{vat.daysAtPace ?? '—'} days</b>; at your average pace so far ({gbp(vat.perMonth, { dp: false })} a month) you'd cross {vat.crossMonth ? <>in <b className="text-ink">{fmtMonth(vat.crossMonth)}</b></> : <b className="text-ink">not within 3 years</b>}. Averaging under {gbp(vat.safeMonthly, { dp: false })} a month over any 12 keeps you below it.</li>
               <li><b className="text-ink">If you go over:</b> tell HMRC within 30 days of the end of the month you went over, and charge VAT from the first day of the month after that. Separately, if you expect more than £90k in the next 30 days alone (a huge wholesale deal), you must register straight away.</li>
               <li><b className="text-ink">When you register,</b> VAT is charged on standard-rated sales: about a sixth of the price goes to HMRC (children's clothes are usually zero-rated). On {gbp(vat.perMonth, { dp: false })} a month that could be up to {gbp(vat.perMonth / 6, { dp: false })} a month, so plan prices with Burgoyne Carey before you reach it.</li>
             </ul>
