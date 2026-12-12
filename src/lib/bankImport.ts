@@ -95,3 +95,51 @@ export function parseBankLines(lines: string[]): { rows: BankRow[]; error?: stri
   }
   return rows.length ? { rows: withKeys(rows) } : { rows: [], error: 'No transactions found in that PDF. If it is a scan, download the statement as CSV from your banking app instead.' };
 }
+
+export type PdfItem = { s: string; x: number; x1: number; y: number };
+/** PDF statements laid out in columns (Revolut, Starling, Tide, Monzo, most banks): finds the Money out / Money in (or Paid out / Paid in, Debit / Credit) and Balance columns from the header, then reads each transaction by column position. */
+export function parseColumnStatement(pages: PdfItem[][]): { rows: BankRow[]; error?: string } | null {
+  const AMT = /^-?£?\s?\d{1,3}([ ,]\d{3})*\.\d{2}$|^-?£?\d+\.\d{2}$/;
+  const rows: Omit<BankRow, 'ext_key'>[] = [];
+  let cols: { out?: number; inn?: number; bal?: number } | null = null;
+  const yearHint = new Date().getFullYear();
+  for (const items of pages) {
+    // header on this page?
+    const find = (re: RegExp) => items.find(i => re.test(i.s.trim()));
+    const hOut = find(/^(money out|paid out|debit|debits|out|withdrawals?)$/i) || items.find(i => /^(money|paid)$/i.test(i.s) && items.some(j => /^out$/i.test(j.s) && Math.abs(j.y - i.y) < 3 && j.x > i.x && j.x - i.x1 < 15));
+    const hIn = find(/^(money in|paid in|credit|credits|in|deposits?)$/i) || items.find(i => /^(money|paid)$/i.test(i.s) && i !== hOut && items.some(j => /^in$/i.test(j.s) && Math.abs(j.y - i.y) < 3 && j.x > i.x && j.x - i.x1 < 15));
+    const hBal = find(/^balance$/i);
+    let headerY = Infinity;
+    if (hOut && hIn) {
+      const right = (h: PdfItem) => { if (/\s/.test(h.s)) return h.x1; const nx = items.find(j => Math.abs(j.y - h.y) < 3 && j.x > h.x1 - 1 && j.x - h.x1 < 15); return nx ? nx.x1 : h.x1; };
+      cols = { out: right(hOut), inn: right(hIn), bal: hBal ? hBal.x1 : undefined }; headerY = hOut.y;
+    }
+    if (!cols) continue;
+    // group into lines (top to bottom)
+    const L: { y: number; its: PdfItem[] }[] = [];
+    for (const it of items) { if (it.y >= headerY - 1 && headerY !== Infinity) continue; let l = L.find(l => Math.abs(l.y - it.y) < 3); if (!l) { l = { y: it.y, its: [] }; L.push(l); } l.its.push(it); }
+    L.sort((a, b) => b.y - a.y);
+    let cur: (Omit<BankRow, 'ext_key'> & { has: boolean }) | null = null;
+    const flush = () => { if (cur && cur.has && cur.amount_pence) rows.push({ date: cur.date, description: cur.description.replace(/\s+/g, ' ').trim().slice(0, 250), amount_pence: cur.amount_pence, balance_pence: cur.balance_pence }); cur = null; };
+    for (const l of L) {
+      const its = l.its.sort((a, b) => a.x - b.x);
+      const text = its.map(i => i.s).join(' ').trim();
+      const d = toIsoDate(text.split(/\s+/).slice(0, 3).join(' '), yearHint);
+      const amts = its.filter(i => AMT.test(i.s.trim()) && cols && Math.min(...[cols.out!, cols.inn!, cols.bal ?? 1e9].map(c => Math.abs(c - i.x1))) < 25);
+      if (d && /^\d{1,2}[\s\/\-]/.test(text)) { flush(); cur = { date: d, description: '', amount_pence: 0, balance_pence: null, has: false }; }
+      if (!cur) continue;
+      const words = its.filter(i => !amts.includes(i)).map(i => i.s).join(' ');
+      const clean = (cur.description ? words : words.replace(/^\S+\s+\S+\s+\S+\s*/, '')).replace(/\b(Completed|Pending|Reverted|Main · GBP|Main|· GBP)\b/g, '').replace(/^\s*(CAR|MOS|MOA|MOR|ATM|FEE|TRA|DD|SO|BGC|FPI|FPO|DEB|CHG|TFR)\s+/, '').replace(/Fee: £[\d.]+/, '');
+      if (!/(report lost|get help|scan the|your deposit|for further|revolut bank|prudential|© \d{4}|^\d+\/\d+$|^\+?\d[\d ]{8,}$)/i.test(text)) cur.description += ' ' + clean;
+      for (const a of amts) {
+        const v = Math.round(Number(a.s.replace(/[£,\s-]/g, '')) * 100);
+        const near = (c?: number) => c == null ? 1e9 : Math.abs(c - a.x1);
+        const which = [['out', near(cols.out)], ['in', near(cols.inn)], ['bal', near(cols.bal)]].sort((p, q) => (p[1] as number) - (q[1] as number))[0][0];
+        if (which === 'bal') cur.balance_pence = v; else { cur.amount_pence = which === 'in' ? v : -v; cur.has = true; }
+      }
+    }
+    flush();
+  }
+  if (!cols) return null;
+  return rows.length ? { rows: withKeys(rows) } : { rows: [], error: 'Found the statement columns but no transactions.' };
+}

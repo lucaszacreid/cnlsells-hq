@@ -11,7 +11,7 @@ import { importBank, setCategory, recordTxn, recordAll, undoTxn, deleteAllBank }
 
 export const dynamic = 'force-dynamic';
 
-const SIMPLE: Record<string, string> = { tiktok: 'TikTok payout', whatnot: 'Whatnot payout', tax: 'HMRC / tax', transfer: 'Transfer between my accounts', director: 'Director money in/out', refund: 'Refund', other_in: 'Other money in', ignore: 'Ignore' };
+const SIMPLE: Record<string, string> = { tiktok: 'TikTok payout', whatnot: 'Whatnot payout', wnew: 'Wholesale sale (new customer)', tax: 'HMRC / tax', transfer: 'Transfer between my accounts', director: 'Director money in/out', personal: 'Personal (food, drink, own use)', cash: 'Cash withdrawal', stockpay: 'Stock payment (invoice not in HQ yet)', teamnew: 'Team pay (new person)', refund: 'Refund', other_in: 'Other money in', ignore: 'Ignore' };
 
 export default async function Bank({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
   await requireUser('owner');
@@ -30,12 +30,12 @@ export default async function Bank({ searchParams }: { searchParams: Promise<{ s
   const overheads = await sql`select id, name from overheads where active order by name`;
 
   const options = [
-    { group: 'Money in', items: [{ value: 'tiktok', label: SIMPLE.tiktok }, { value: 'whatnot', label: SIMPLE.whatnot }, ...customers.map((c: any) => ({ value: `cust:${c.id}`, label: `Wholesale: ${c.name}` })), { value: 'refund', label: SIMPLE.refund }, { value: 'other_in', label: SIMPLE.other_in }] },
-    { group: 'Stock (paying an invoice)', items: suppliers.map((s: any) => ({ value: `stock:${s.id}`, label: `${s.supplier} ${s.invoice_no ? '#' + s.invoice_no : ''} (${fmtDate(s.date)})` })) },
+    { group: 'Money in', items: [{ value: 'tiktok', label: SIMPLE.tiktok }, { value: 'whatnot', label: SIMPLE.whatnot }, { value: 'wnew', label: SIMPLE.wnew }, ...customers.map((c: any) => ({ value: `cust:${c.id}`, label: `Wholesale: ${c.name}` })), { value: 'refund', label: SIMPLE.refund }, { value: 'other_in', label: SIMPLE.other_in }] },
+    { group: 'Stock (paying an invoice)', items: [{ value: 'stockpay', label: SIMPLE.stockpay }, ...suppliers.map((s: any) => ({ value: `stock:${s.id}`, label: `${s.supplier} ${s.invoice_no ? '#' + s.invoice_no : ''} (${fmtDate(s.date)})` }))] },
     { group: 'Regular costs', items: overheads.map((o: any) => ({ value: `oh:${o.id}`, label: o.name })) },
-    { group: 'Team pay', items: people.map((p: any) => ({ value: `team:${p.id}`, label: p.name })) },
+    { group: 'Team pay', items: [...people.map((p: any) => ({ value: `team:${p.id}`, label: p.name })), { value: 'teamnew', label: SIMPLE.teamnew }] },
     { group: 'Expenses', items: EXPENSE_CATEGORIES.map(c => ({ value: `exp:${c}`, label: c })) },
-    { group: 'Other', items: [{ value: 'tax', label: SIMPLE.tax }, { value: 'director', label: SIMPLE.director }, { value: 'transfer', label: SIMPLE.transfer }, { value: 'ignore', label: SIMPLE.ignore }] },
+    { group: 'Other', items: [{ value: 'tax', label: SIMPLE.tax }, { value: 'director', label: SIMPLE.director }, { value: 'personal', label: SIMPLE.personal }, { value: 'cash', label: SIMPLE.cash }, { value: 'transfer', label: SIMPLE.transfer }, { value: 'ignore', label: SIMPLE.ignore }] },
   ];
   const labels = new Map(options.flatMap(g => g.items.map(i => [i.value, i.label] as const)));
   const label = (c: string) => labels.get(c) || (c.startsWith('exp:') ? c.slice(4) : c ? c : 'Not sorted');
