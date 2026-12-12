@@ -73,7 +73,7 @@ export async function importStreams(rows: import('@/lib/tiktokImport').LiveRow[]
       // keep anything this paste doesn't carry (e.g. customers, likes) instead of zeroing it
       const keep: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(stats)) keep[k] = (v === 0 || v === '') && ex[k] ? ex[k] : v;
-      const t2 = !title || title === '--' || title === 'TikTok LIVE' ? ex.title : title;
+      const t2 = !title || /^Live 20\d\d-/.test(title) || title === 'TikTok LIVE' ? ex.title : title;
       await sql`update streams set ${sql(keep)}, title = ${t2}, date = ${date}, items_sold = ${items || ex.items_sold} where id = ${ex.id}`;
       if (ex.source === 'tiktok') await sql`update streams set gross_pence = ${gross} where id = ${ex.id}`;
       updated++; continue;
