@@ -37,7 +37,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const stockLines = lines.filter((l: any) => !l.is_charge), linesTotal = stockLines.reduce((a: number, l: any) => a + Number(l.net_pence) + Number(l.vat_pence), 0);
   const uplift = linesTotal ? i.total_pence / linesTotal : 1; // spreads carriage across the lines
   const squash = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/(ltd|limited)$/, '');
-  const wrongCo = !!i.billed_to && !squash(String(i.billed_to)).includes(squash(String(st.legal_name || ''))) && !squash(String(i.billed_to)).includes(squash(String(st.business_name || '')));
+  const wrongCo = !!i.billed_to && !/^(contact|details|invoice|address|deliver|bill|ship)/i.test(String(i.billed_to).trim()) && !squash(String(i.billed_to)).includes(squash(String(st.legal_name || ''))) && !squash(String(i.billed_to)).includes(squash(String(st.business_name || '')));
   return (
     <>
       <PageHeader title={i.supplier} sub={<>{i.invoice_no && <>Invoice {i.invoice_no} · </>}{i.description} {saved && <Badge tone="good">Saved</Badge>}</>}
