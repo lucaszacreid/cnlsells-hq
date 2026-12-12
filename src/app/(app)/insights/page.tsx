@@ -115,13 +115,14 @@ export default async function Insights() {
 
       <Card className="mt-6" title="Stock batches: paid back and profit">
         <div className="overflow-x-auto"><table className="t w-full min-w-[860px]">
-          <thead><tr><th>Invoice</th><th className="r">Cost / item</th><th>Sold</th><th className="r">Brought in (after fees)</th><th>Paid back</th><th className="r">Margin on sold</th><th className="r">If the rest sells at today's prices</th></tr></thead>
+          <thead><tr><th>Invoice</th><th className="r">Cost / item</th><th className="r">Sell at for {pct(x.target)}</th><th>Sold</th><th className="r">Brought in (after fees)</th><th>Paid back</th><th className="r">Margin on sold</th><th className="r">If the rest sells at today's prices</th></tr></thead>
           <tbody>{[...x.batches].reverse().map(b => {
             const back = Math.min(1, b.cost ? b.net / b.cost : 0);
             return (
               <tr key={b.id}>
                 <td><Link href={`/stock/${b.id}`} className="font-semibold underline-offset-2 hover:underline">{b.supplier}</Link><div className="text-[12px] text-taupe">{b.invoice_no} · {fmtDate(b.date)} · {m0(b.cost)}</div></td>
                 <td className="r num">{m2(b.unitCost)}</td>
+                <td className="r num font-bold">{m2(x.reqAov(b.unitCost))}</td>
                 <td className="text-[13px]">{b.sold.toLocaleString('en-GB')} of {b.units.toLocaleString('en-GB')}<div className="mt-1 h-1.5 w-28 rounded-full bg-paper"><div className="h-full rounded-full bg-taupe" style={{ width: `${(b.sold / Math.max(1, b.units)) * 100}%` }} /></div></td>
                 <td className="r num">{m0(b.net)}</td>
                 <td className="text-[13px]">{b.paidBackOn ? <Badge tone="good">Paid back {fmtDate(b.paidBackOn)}</Badge> : <><span>{pct(back)}</span><div className="mt-1 h-1.5 w-24 rounded-full bg-paper"><div className="h-full rounded-full bg-gold" style={{ width: `${back * 100}%` }} /></div></>}

@@ -29,7 +29,13 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const bRows = brokered.map((b: any) => ({ ...b, value: Math.round(Number(b.net) * (b.deal_units ? b.units / b.deal_units : 1)), paidShare: Math.round(Number(b.paid) * (b.deal_units ? b.units / b.deal_units : 1)) }));
   const bUnits = bRows.reduce((a: number, b: any) => a + b.units, 0), bValue = bRows.reduce((a: number, b: any) => a + b.value, 0), bPaid = bRows.reduce((a: number, b: any) => a + b.paidShare, 0);
   const bCost = Math.round(bUnits * i.cpu), keepUnits = i.units - bUnits, netCost = i.total_pence - bValue;
-  const [st] = await db()`select legal_name, business_name from settings where id = 1`;
+  const [st] = await db()`select legal_name, business_name, target_margin, margin_basis, fee_pct from settings where id = 1`;
+  // minimum selling price per item for this batch to hit your target margin
+  const tgt = (Number(st.target_margin) || 50) / 100, fee = st.fee_pct != null ? Number(st.fee_pct) / 100 : 0.15, onStock = st.margin_basis !== 'fees';
+  const sellAt = (cost: number) => onStock ? cost / (1 - tgt) : cost / Math.max(0.05, 1 - fee - tgt);
+  const breakEven = (cost: number) => cost / (1 - fee);
+  const stockLines = lines.filter((l: any) => !l.is_charge), linesTotal = stockLines.reduce((a: number, l: any) => a + Number(l.net_pence) + Number(l.vat_pence), 0);
+  const uplift = linesTotal ? i.total_pence / linesTotal : 1; // spreads carriage across the lines
   const squash = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/(ltd|limited)$/, '');
   const wrongCo = !!i.billed_to && !squash(String(i.billed_to)).includes(squash(String(st.legal_name || ''))) && !squash(String(i.billed_to)).includes(squash(String(st.business_name || '')));
   return (
@@ -43,16 +49,21 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
         <Stat label="Still owed" value={gbp(i.owed)} tone={i.owed && i.due_date && i.due_date < today() ? 'bad' : i.owed ? 'warn' : 'good'} sub={i.owed ? `due ${fmtDate(i.due_date)}` : 'fully paid'} />
         <Stat label="Units" value={i.units} sub={i.allocated ? `${i.allocated} sold on wholesale · ${i.remaining} for you` : `${gbp(Math.round(i.cpu))} each incl. VAT`} />
       </div>
+      {i.units > 0 && <div className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl bg-gold px-5 py-4 text-ink">
+        <div><div className="text-[13px] font-bold">To make {Math.round(tgt * 100)}% {onStock ? 'after stock' : 'after stock and fees'} on this batch</div><div className="display num text-4xl leading-none">sell at {gbp(Math.round(sellAt(i.cpu)))}+ an item</div></div>
+        <div className="text-[14px]">Break-even (after {Math.round(fee * 100)}% fees): <b>{gbp(Math.round(breakEven(i.cpu)))}</b>. Set starting prices at or above this on these lines.</div>
+      </div>}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="space-y-6">
           {lines.length > 0 && <Card title="Items on this invoice">
             <div className="overflow-x-auto"><table className="t">
-              <thead><tr><th>Code</th><th>Description</th><th className="r">Qty</th><th className="r">Unit</th><th className="r">Net</th><th className="r">VAT</th><th className="r">Cost each*</th><th className="r">Sold as</th></tr></thead>
+              <thead><tr><th>Code</th><th>Description</th><th className="r">Qty</th><th className="r">Unit</th><th className="r">Net</th><th className="r">VAT</th><th className="r">Cost each*</th><th className="r">Sell at for {Math.round(tgt * 100)}%</th><th className="r">Sold as</th></tr></thead>
               <tbody>{lines.map((l: any) => (
                 <tr key={l.id} className={l.is_charge ? 'text-taupe' : ''}><td>{l.sku}</td><td>{l.description}{l.is_charge && ' (not stock)'}</td><td className="r">{Number(l.qty)}</td><td className="r">{gbp(l.unit_pence)}</td><td className="r">{gbp(l.net_pence)}</td><td className="r">{gbp(l.vat_pence)}</td>
                   <td className="r font-bold">{l.is_charge || !Number(l.qty) ? '' : gbp(Math.round((Number(l.net_pence) + Number(l.vat_pence)) / Number(l.qty) / (Number(l.sold_as) || 1)))}</td>
+                  <td className="r font-bold text-[#6b4c00]">{l.is_charge || !Number(l.qty) ? '' : gbp(Math.round(sellAt((Number(l.net_pence) + Number(l.vat_pence)) * uplift / Number(l.qty) / (Number(l.sold_as) || 1))))}</td>
                   <td className="r">{!l.is_charge && <form action={setSoldAs.bind(null, l.id, id)} className="flex items-center justify-end gap-1"><select name="sold_as" defaultValue={String(l.sold_as || 1)} className="!min-h-8 !w-16 !px-1 !py-0 text-[13px]">{[1, 2, 3, 4, 5, 6, 8, 10, 12].map(n => <option key={n} value={n}>{n === 1 ? '1' : `×${n}`}</option>)}</select><button className="rounded-md border border-line px-2 py-1 text-[12px] font-bold">Set</button></form>}</td></tr>))}
-                <tr className="font-extrabold"><td colSpan={4}>Total</td><td className="r">{gbp((i as any).net_pence ?? 0)}</td><td className="r">{gbp((i as any).vat_pence ?? 0)}</td><td className="r">{gbp(i.total_pence)}</td><td></td></tr></tbody>
+                <tr className="font-extrabold"><td colSpan={4}>Total</td><td className="r">{gbp((i as any).net_pence ?? 0)}</td><td className="r">{gbp((i as any).vat_pence ?? 0)}</td><td className="r">{gbp(i.total_pence)}</td><td></td><td></td></tr></tbody>
             </table></div>
             <p className="mt-2 text-[12px] text-taupe">*Line price incl. VAT. You're not VAT registered, so VAT is part of what the stock costs you. Carriage is spread across all items in your blended cost. <b>Sold as</b>: if you split a pack into separate lots (a 5-pack sold as 5 single pairs), set ×5 and the item count and cost per item update everywhere.</p>
           </Card>}

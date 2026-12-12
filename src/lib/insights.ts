@@ -179,8 +179,11 @@ export async function insights(asOf = today()) {
     ? { tone: 'good', title: `On target: ${pct(mNow)} margin over the last 7 days`, detail: `Your target is ${pct(target)} ${basis === 'stock' ? 'after stock' : 'after stock and fees'}. Keep the price per item above ${money(reqAov(curCost))}.` }
     : { tone: 'bad', title: `${pct(mNow)} margin over the last 7 days, target ${pct(target)}`, detail: `To hit ${pct(target)} on stock costing ${money(curCost)} an item you need ${money(reqAov(curCost))} per item; you're averaging ${money(last7.aov || total.aov)}. Either lift starting prices or buy at ${money(maxBuy(last7.aov || total.aov))} an item or less.` });
   if (prev.items && last7.items && Math.abs(last7.aov / prev.aov - 1) >= 0.1) {
-    const up = last7.aov > prev.aov;
-    tips.push({ tone: up ? 'good' : 'warn', title: `Price per item ${up ? 'up' : 'down'} ${pct(Math.abs(last7.aov / prev.aov - 1))} this week`, detail: `${money(last7.aov)} an item in the last 7 days against ${money(prev.aov)} in the four weeks before. ${up ? 'Whatever changed, keep doing it.' : 'Check what changed: more items per stream, cheaper starts, or different stock.'}` });
+    // price per item moves with the stock mix, so judge it by margin, not AOV alone
+    const up = last7.aov > prev.aov, mNow7 = marginOf(last7), mPrev = marginOf(prev), dm = mNow7 - mPrev;
+    const mixOnly = Math.abs(dm) < 0.03;
+    tips.push({ tone: dm >= -0.03 ? 'good' : 'warn', title: `Price per item ${up ? 'up' : 'down'} ${pct(Math.abs(last7.aov / prev.aov - 1))} this week${mixOnly ? ', margin steady' : `, margin ${dm > 0 ? 'up' : 'down'} ${Math.round(Math.abs(dm) * 100)} points`}`,
+      detail: `${money(last7.aov)} an item in the last 7 days against ${money(prev.aov)} in the four weeks before; stock cost ${money(last7.costPerItem)} against ${money(prev.costPerItem)}. ${mixOnly ? "That's the stock mix changing, not a problem: margin is what counts." : dm < 0 ? 'Margin has dropped too: starting prices are too low for this stock, or the stock is too dear for what it sells at.' : 'Better margin as well: keep doing it.'}` });
   }
   const short = dur.find(g => g.label === 'Under 1 hour'), long = dur.find(g => g.label === '3 hours +');
   if (short && short.streams >= 2 && long && short.aov < long.aov * 0.75) tips.push({ tone: 'bad', title: 'Short streams sell too cheap', detail: `Streams under an hour average ${money(short.aov)} an item (${pct(short.margin)} margin, ${k(short.profit)} profit across ${short.streams}); 3-hour-plus streams average ${money(long.aov)}. Skip short streams or don't run £1 starts on them.` });
