@@ -45,11 +45,37 @@ export default async function Insights() {
         <p className="mt-3 max-w-3xl text-[15px] text-taupe-l">Every sale is costed against the actual batch of stock it came from, oldest stock first, not one blended average. So each stream, week and invoice shows its real margin against your target.</p>
         <div className="mt-6 grid gap-4 md:grid-cols-4">
           <div className={`rounded-2xl p-5 ${mNow >= x.target ? 'bg-good' : 'bg-red'}`}><div className="text-sm font-bold">Margin, last 7 days</div><div className="display num mt-1 text-6xl leading-none">{pct(mNow)}</div><div className="mt-1 text-[13px]">target {pct(x.target)} {basisLabel}</div></div>
-          <div className="rounded-2xl bg-white/10 p-5"><div className="text-sm font-bold text-taupe-l">Margin, all time</div><div className="display num mt-1 text-5xl leading-none">{pct(mAll)}</div><div className="mt-1 text-[13px] text-taupe-l">{m0(x.total.profit)} on {m0(x.total.gross)} of streams</div></div>
+          {x.byCount ? <div className="rounded-2xl bg-white/10 p-5"><div className="text-sm font-bold text-taupe-l">Margin since you started</div><div className="display num mt-1 text-5xl leading-none">{pct(x.basis === 'stock' ? x.byCount.grossMargin : x.byCount.marginAfterFees)}</div><div className="mt-1 text-[13px] text-taupe-l">{m0(x.byCount.profit)} profit, from your stock count</div></div>
+            : <div className="rounded-2xl bg-white/10 p-5"><div className="text-sm font-bold text-taupe-l">Margin, all time</div><div className="display num mt-1 text-5xl leading-none">{pct(mAll)}</div><div className="mt-1 text-[13px] text-taupe-l">{m0(x.total.profit)} on {m0(x.total.gross)} of streams</div></div>}
           <div className="rounded-2xl bg-white/10 p-5"><div className="text-sm font-bold text-taupe-l">Selling at</div><div className="display num mt-1 text-5xl leading-none">{m2(recentAov)}</div><div className="mt-1 text-[13px] text-taupe-l">per item, last 7 days</div></div>
           <div className="rounded-2xl bg-gold p-5 text-ink"><div className="text-sm font-bold">Needed for {pct(x.target)}</div><div className="display num mt-1 text-5xl leading-none">{m2(x.reqAov(x.curCost))}</div><div className="mt-1 text-[13px]">per item on stock costing {m2(x.curCost)}</div></div>
         </div>
       </section>
+
+      {x.byCount && <Card className="mb-6" title="Your real profit, from the stock count">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+          <div>
+            <div className="display num text-6xl leading-none">{m0(x.byCount.profit)}</div>
+            <div className="mt-2 text-[15px]">profit since you started · <b>{pct(x.byCount.net)}</b> of sales after everything</div>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <span className={`rounded-full px-3 py-1 text-[14px] font-bold ${x.byCount.grossMargin >= x.target ? 'bg-good/15 text-good' : 'bg-gold/20'}`}>{pct(x.byCount.grossMargin)} after stock</span>
+              <span className="rounded-full bg-paper px-3 py-1 text-[14px] font-bold">{pct(x.byCount.marginAfterFees)} after stock and fees</span>
+            </div>
+            <p className="mt-4 text-[13px] text-taupe">This doesn't rely on item counts. It's sales, minus fees, minus the stock you've used up (everything bought, less what's on the shelf now), minus running costs. It's how your accountant will work it out at year end.</p>
+          </div>
+          <table className="t w-full"><tbody>
+            <tr><td>Sales (streams + wholesale)</td><td className="r num">{m0(x.byCount.sales)}</td></tr>
+            <tr><td>Platform fees{x.feeSource.startsWith('from') ? '' : ` (est. ${pct(x.feeRate)})`}</td><td className="r num">−{m0(x.byCount.fees)}</td></tr>
+            {x.byCount.opening > 0 && <tr><td className="pl-6 text-ink2">Stock you had before the company</td><td className="r num text-ink2">{m0(x.byCount.opening)}</td></tr>}
+            <tr><td className="pl-6 text-ink2">Stock bought and arrived (invoices)</td><td className="r num text-ink2">{m0(x.byCount.bought)}</td></tr>
+            {x.byCount.unmatchedStock > 0 && <tr><td className="pl-6 text-ink2">Stock paid for with no invoice yet</td><td className="r num text-ink2">{m0(x.byCount.unmatchedStock)}</td></tr>}
+            <tr><td className="pl-6 text-ink2">Less on the shelf: {x.count?.toLocaleString('en-GB')} items × {m2(x.byCount.shelfCost)}{x.byCount.shelfCostSet ? '' : ' (average cost, set yours below)'}</td><td className="r num text-ink2">−{m0(x.byCount.closing)}</td></tr>
+            <tr><td>Stock used</td><td className="r num">−{m0(x.byCount.stockUsed)}</td></tr>
+            <tr><td>Running costs and team</td><td className="r num">−{m0(x.byCount.running)}</td></tr>
+            <tr className="font-extrabold"><td>Profit</td><td className="r num">{m0(x.byCount.profit)}</td></tr>
+          </tbody></table>
+        </div>
+      </Card>}
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Card title="What to do next">
@@ -77,6 +103,8 @@ export default async function Insights() {
             <form action={saveCount} className="flex flex-wrap items-end gap-3">
               <Field label="Items on the shelf" className="w-40"><input name="count" inputMode="numeric" defaultValue={x.count ?? ''} placeholder="e.g. 1256" /></Field>
               <Field label="Counted on" className="w-44"><input type="date" name="date" defaultValue={x.countDate ?? today()} /></Field>
+              <Field label="Avg cost of what's left £ (optional)" className="w-56"><input name="shelf_cost" inputMode="decimal" defaultValue={x.byCount?.shelfCostSet ? (x.byCount.shelfCost / 100).toFixed(2) : ''} placeholder={x.byCount ? (x.byCount.shelfCost / 100).toFixed(2) : 'e.g. 6.50'} /></Field>
+              <Field label="Stock you had before the company started £" className="w-64"><input name="opening" inputMode="decimal" defaultValue={x.byCount?.opening ? (x.byCount.opening / 100).toFixed(2) : ''} placeholder="0" /></Field>
               <Submit variant="light">Save count</Submit>
             </form>
             <p className="mt-3 text-[14px]">Invoices say <b>{x.leftUnits.toLocaleString('en-GB')}</b> left{x.count != null && <>; you counted <b>{x.count.toLocaleString('en-GB')}</b>{x.countDate && ` on ${fmtDate(x.countDate)}`}</>}.</p>

@@ -170,6 +170,7 @@ export async function insights(asOf = today()) {
   const wk = (d: string) => addDays(d, -((parse(d).getUTCDay() + 6) % 7));
   const weeks = group(live, r => wk(r.date), undefined, basis).sort((a, b) => (a.label < b.label ? -1 : 1)).slice(-10);
 
+  const count = s.stock_count != null ? N(s.stock_count) : null;
   // ---- suggestions, each backed by your numbers ----
   const tips: Tip[] = [];
   const pct = (x: number) => `${Math.round(x * 100)}%`, money = (p: number) => '£' + (p / 100).toFixed(2), k = (p: number) => '£' + Math.round(p / 100).toLocaleString('en-GB');
@@ -194,11 +195,33 @@ export async function insights(asOf = today()) {
   if (weak) tips.push({ tone: 'warn', title: `${weak.supplier} ${weak.invoice_no} is selling below target`, detail: `${pct(weak.marginOnSold)} margin on what's sold so far (cost ${money(weak.unitCost)} an item, selling around ${money(weak.revenue / Math.max(1, weak.sold))}). Don't rebuy this at the same price: at your current prices you'd want to pay ${money(maxBuy(recentAov || total.aov))} or less.` });
   const star = batches.filter(b => b.sold >= 20 && b.marginOnSold >= target).sort((a, b) => b.marginOnSold - a.marginOnSold)[0];
   if (star) tips.push({ tone: 'good', title: `${star.supplier} ${star.invoice_no} is your best buy`, detail: `${pct(star.marginOnSold)} margin at ${money(star.unitCost)} an item. More of this kind of stock gets you to ${pct(target)}.` });
-  const count = s.stock_count != null ? N(s.stock_count) : null;
   if (count != null && Math.abs(count - leftUnits) > Math.max(50, leftUnits * 0.15)) tips.push({ tone: 'warn', title: `Your count (${count.toLocaleString('en-GB')}) and the invoices (${leftUnits.toLocaleString('en-GB')}) don't agree`, detail: count > leftUnits ? 'You have more items than the invoices account for. Usually packs sold split up (e.g. 5-pack boxers sold as 5 lots) or missing invoices. Set "Sold as" on those invoice lines and the cost per item corrects itself.' : 'You have fewer items than expected: stock given away, lost, or items sold that were never invoiced.' });
   if (oversold > 0) tips.push({ tone: 'warn', title: `${oversold.toLocaleString('en-GB')} more items sold than invoices cover`, detail: 'Either some stock invoices are missing or packs were split into single lots. Add them so the cost per item is right.' });
   if (feeSource !== `from ${withFees.length} stream${withFees.length === 1 ? '' : 's'} with fees entered` || withFees.length === 0) tips.push({ tone: 'warn', title: `Fees are an estimate (${pct(feeRate)})`, detail: 'Import the TikTok Earnings export or add fees on streams to make every margin exact.' });
 
-  return { target, basis, feeRate, feeSource, rows, batches, total, last7, prev, recentAov, runPerItem, leftUnits, leftCost, leftAvgCost, curCost,
+  // ---- profit from the stock count (the accountant's way): sales − fees − (opening stock + stock bought − stock left) − costs ----
+  const [allSales] = await sql`select (select coalesce(sum(gross_pence),0) from streams where date <= ${asOf})::bigint s,
+    (select coalesce(sum(total_pence - credit_used_pence),0) from wholesale_deals where status <> 'cancelled' and date <= ${asOf})::bigint w,
+    (select coalesce(sum(amount_pence),0) from expenses where date <= ${asOf})::bigint e,
+    (select coalesce(sum(pay_pence),0) from shifts where date <= ${asOf})::bigint l`;
+  const [noinv] = await sql`select coalesce(sum(substring(note from 'noinvoice:([0-9]+)')::bigint),0)::bigint t from bank_txns where note like '%noinvoice:%'`;
+  const allFees = rows.reduce((a, r) => a + r.fees, 0);
+  const bought = batches.reduce((a, b) => a + b.cost, 0), boughtUnits = batches.reduce((a, b) => a + b.units, 0);
+  const unmatchedStock = N(noinv.t); // paid to suppliers from the bank with no invoice in the HQ (assumed arrived)
+  const opening = N(s.opening_stock_pence);
+  const shelfCost = s.shelf_cost_pence != null ? N(s.shelf_cost_pence) : boughtUnits ? bought / boughtUnits : 0;
+  const closing = count != null ? count * shelfCost : null;
+  const salesAll = N(allSales.s) + N(allSales.w), running = N(allSales.e) + N(allSales.l);
+  const stockUsed = closing != null ? opening + bought + unmatchedStock - closing : null;
+  const byCount = closing != null ? {
+    sales: salesAll, fees: allFees, opening, bought, unmatchedStock, closing, shelfCost, stockUsed: stockUsed!, running,
+    profit: salesAll - allFees - stockUsed! - running,
+    grossMargin: salesAll ? (salesAll - stockUsed!) / salesAll : 0,
+    marginAfterFees: salesAll ? (salesAll - allFees - stockUsed!) / salesAll : 0,
+    net: salesAll ? (salesAll - allFees - stockUsed! - running) / salesAll : 0,
+    shelfCostSet: s.shelf_cost_pence != null,
+  } : null;
+
+  return { byCount, target, basis, feeRate, feeSource, rows, batches, total, last7, prev, recentAov, runPerItem, leftUnits, leftCost, leftAvgCost, curCost,
     reqAov, maxBuy, breakeven, dur, tod, dow, pace, weeks, tips, dealRev, dealCogs, oversold, count, countDate: s.stock_count_date as string | null, marginOf };
 }

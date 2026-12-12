@@ -13,7 +13,9 @@ export async function saveTarget(f: FormData) {
 export async function saveCount(f: FormData) {
   await requireUser('owner');
   const v = String(f.get('count') || '').replace(/[,\s]/g, '');
-  await db()`update settings set stock_count = ${v === '' ? null : Math.max(0, Math.round(Number(v) || 0))}, stock_count_date = ${String(f.get('date') || '') || null} where id = 1`;
+  const pence = (k: string) => { const x = String(f.get(k) ?? '').replace(/[£,\s]/g, ''); return x === '' ? null : Math.round(Number(x) * 100) || 0; };
+  await db()`update settings set stock_count = ${v === '' ? null : Math.max(0, Math.round(Number(v) || 0))}, stock_count_date = ${String(f.get('date') || '') || null},
+    shelf_cost_pence = ${pence('shelf_cost')}, opening_stock_pence = ${pence('opening') ?? 0} where id = 1`;
   revalidatePath('/insights');
 }
 /** "Sold as": how many separate lots one invoice unit becomes (a 5-pack sold as single pairs = 5). Recounts the invoice's items. */

@@ -149,6 +149,8 @@ alter table settings add column if not exists target_margin numeric(5,2) default
 alter table settings add column if not exists margin_basis text default 'stock';
 alter table settings add column if not exists stock_count int;
 alter table settings add column if not exists stock_count_date date;
+alter table settings add column if not exists shelf_cost_pence bigint;
+alter table settings add column if not exists opening_stock_pence bigint default 0;
 
 create table if not exists bank_txns (
   id serial primary key, date date not null, description text not null default '', amount_pence bigint not null,
