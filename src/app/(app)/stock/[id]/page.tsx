@@ -29,7 +29,8 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const bUnits = bRows.reduce((a: number, b: any) => a + b.units, 0), bValue = bRows.reduce((a: number, b: any) => a + b.value, 0), bPaid = bRows.reduce((a: number, b: any) => a + b.paidShare, 0);
   const bCost = Math.round(bUnits * i.cpu), keepUnits = i.units - bUnits, netCost = i.total_pence - bValue;
   const [st] = await db()`select legal_name, business_name from settings where id = 1`;
-  const wrongCo = !!i.billed_to && !String(i.billed_to).toLowerCase().includes(String(st.legal_name || 'cnl').toLowerCase().split(' ')[0]);
+  const squash = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/(ltd|limited)$/, '');
+  const wrongCo = !!i.billed_to && !squash(String(i.billed_to)).includes(squash(String(st.legal_name || ''))) && !squash(String(i.billed_to)).includes(squash(String(st.business_name || '')));
   return (
     <>
       <PageHeader title={i.supplier} sub={<>{i.invoice_no && <>Invoice {i.invoice_no} · </>}{i.description} {saved && <Badge tone="good">Saved</Badge>}</>}

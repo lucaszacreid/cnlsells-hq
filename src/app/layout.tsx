@@ -1,7 +1,7 @@
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
 
-export const metadata: Metadata = { title: 'CNL Sells HQ', description: 'Stock, sales, accounts and pick & pack for CNL Sells' };
+export const metadata: Metadata = { title: 'Butterflybrands HQ', description: 'Stock, sales, accounts and pick & pack for Butterflybrands Ltd (CNL Sells on TikTok)' };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#221d0b' };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

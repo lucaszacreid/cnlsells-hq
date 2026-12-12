@@ -41,7 +41,7 @@ export default async function Deadlines() {
   const missing = !s.incorporation_date || !s.confirmation_date || !s.company_number;
   return (
     <>
-      <PageHeader title="Deadlines" sub={<>Every date CNL Sells Ltd has to hit, worked out from your company details. Year end: <b>{s.year_end_day}/{s.year_end_month}</b>.</>} />
+      <PageHeader title="Deadlines" sub={<>Every date {s.legal_name} has to hit, worked out from your company details. Year end: <b>{s.year_end_day}/{s.year_end_month}</b>.</>} />
       {missing && <div className="mb-6 rounded-2xl border-2 border-gold bg-[#fbefcf] p-4 text-[15px]"><b>Add your company details</b> (incorporation date, confirmation statement date, company number) in <Link href="/settings" className="font-bold underline">Settings</Link> so these dates are exact. You'll find them on the Companies House register.</div>}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="space-y-6">{groups.filter(([, l]) => l.length).map(([g, list]) => (

@@ -15,7 +15,7 @@ create table if not exists users (
   password_hash text not null, role text not null default 'staff', created_at timestamptz default now());
 
 create table if not exists settings (
-  id int primary key default 1, business_name text default 'CNL Sells', legal_name text default 'CNL Sells Ltd',
+  id int primary key default 1, business_name text default 'Butterflybrands', legal_name text default 'BUTTERFLYBRANDS LTD',
   address text default '3 Dava Street, Glasgow', accountant text default 'Burgoyne Carey Accountants',
   accountant_email text default '', company_number text default '', utr text default '',
   incorporation_date date, year_end_month int default 3, year_end_day int default 31,
@@ -132,6 +132,17 @@ create table if not exists platform_payouts (
 alter table wholesale_deals add column if not exists deal_type text not null default 'stock';
 
 alter table streams add column if not exists platform text not null default 'tiktok';
+
+alter table settings add column if not exists tiktok_account text default 'CNL Sells';
+alter table settings add column if not exists pay_account_name text default '';
+alter table settings add column if not exists pay_sort_code text default '';
+alter table settings add column if not exists pay_account_no text default '';
+alter table settings add column if not exists invoice_email text default '';
+alter table settings add column if not exists invoice_terms_days int default 14;
+alter table settings alter column business_name set default 'Butterflybrands';
+alter table settings alter column legal_name set default 'BUTTERFLYBRANDS LTD';
+update settings set legal_name = 'BUTTERFLYBRANDS LTD' where legal_name is null or legal_name ilike 'cnl sells%';
+update settings set business_name = 'Butterflybrands' where business_name is null or business_name ilike 'cnl sells%';
 
 create table if not exists bank_txns (
   id serial primary key, date date not null, description text not null default '', amount_pence bigint not null,

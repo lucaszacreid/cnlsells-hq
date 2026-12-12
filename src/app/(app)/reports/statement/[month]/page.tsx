@@ -107,7 +107,7 @@ export default async function Statement({ params }: { params: Promise<{ month: s
         <Section title="VAT position">
           <p className="text-sm">Sales in the 12 months to {fmtDate(to < today() ? to : today())}: <b>{gbp(vat.rolling)}</b> of the £90,000 registration threshold ({Math.round(vat.pct * 100)}%). {s.vat_registered ? 'The company is VAT registered.' : vat.crossed ? 'Over the threshold: register with HMRC within 30 days of the end of the month it was passed.' : 'Not VAT registered.'}</p>
         </Section>
-        <p className="mt-10 text-[12px] text-taupe">Management information prepared from CNL Sells HQ records. Not statutory accounts.</p>
+        <p className="mt-10 text-[12px] text-taupe">Management information prepared from {s.legal_name} HQ records. Not statutory accounts.</p>
       </article>
     </div>
   );

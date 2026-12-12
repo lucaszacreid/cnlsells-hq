@@ -30,7 +30,7 @@ export async function createDeal(f: FormData) {
   const [deal] = await sql`insert into wholesale_deals ${sql({ ...v, customer_id: customerId, deal_type: dealType })} returning id`;
   const bInv = Number(f.get('broker_invoice_id')), bUnits = Math.round(Number(f.get('broker_units')) || 0);
   if (dealType === 'broker' && bInv && bUnits > 0) await sql`insert into deal_stock (deal_id, invoice_id, units) values (${deal.id}, ${bInv}, ${bUnits})`;
-  if (!v.invoice_no) await sql`update wholesale_deals set invoice_no = ${'W-' + v.date.slice(0, 4) + '-' + String(deal.id).padStart(4, '0')} where id = ${deal.id}`;
+  if (!v.invoice_no) await sql`update wholesale_deals set invoice_no = ${'BB-' + v.date.slice(0, 4) + '-' + String(deal.id).padStart(4, '0')} where id = ${deal.id}`;
   const paid = toPence(f.get('paid_now'));
   if (paid > 0) await sql`insert into deal_payments (deal_id, date, amount_pence, method, note) values (${deal.id}, ${v.date}, ${paid}, ${String(f.get('paid_method') || 'Bank')}, 'Paid on the day')`;
 

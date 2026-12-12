@@ -37,5 +37,5 @@ export async function GET(req: Request) {
   for (const s of await sql`select s.*, pe.name from shifts s join people pe on pe.id = s.person_id where s.date between ${from} and ${to} order by s.date`)
     rows.push(['Freelancer pay', s.date, s.name, `${Number(s.hours)} hrs ${s.notes}`.trim() + (s.paid ? ` (paid ${s.paid_date})` : ' (unpaid)'), 'Freelancers & casual staff', '', p(s.pay_pence), '', '']);
   const csv = rows.map(r => r.map(cell).join(',')).join('\r\n');
-  return new NextResponse(csv, { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="cnlsells-${from}-to-${to}.csv"` } });
+  return new NextResponse(csv, { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="butterflybrands-${from}-to-${to}.csv"` } });
 }

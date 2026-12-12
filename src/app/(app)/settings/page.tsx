@@ -17,7 +17,9 @@ async function saveBusiness(f: FormData) {
   await db()`update settings set business_name = ${g('business_name')}, legal_name = ${g('legal_name')}, address = ${g('address')},
     accountant = ${g('accountant')}, accountant_email = ${g('accountant_email')}, company_number = ${g('company_number')}, utr = ${g('utr')},
     incorporation_date = ${g('incorporation_date') || null}, confirmation_date = ${g('confirmation_date') || null},
-    year_end_month = ${Number(g('year_end_month')) || 3}, year_end_day = ${Number(g('year_end_day')) || 31}, vat_registered = ${g('vat') === 'yes'} where id = 1`;
+    year_end_month = ${Number(g('year_end_month')) || 3}, year_end_day = ${Number(g('year_end_day')) || 31}, vat_registered = ${g('vat') === 'yes'},
+    tiktok_account = ${g('tiktok_account')}, pay_account_name = ${g('pay_account_name')}, pay_sort_code = ${g('pay_sort_code')}, pay_account_no = ${g('pay_account_no')},
+    invoice_email = ${g('invoice_email')}, invoice_terms_days = ${Number(g('invoice_terms_days')) || 14} where id = 1`;
   revalidatePath('/', 'layout');
   redirect('/settings?saved=1');
 }
@@ -68,8 +70,9 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Card title="Company details">
           <form action={saveBusiness} className="grid gap-4 sm:grid-cols-2">
+            <Field label="Registered company name (on invoices)"><input name="legal_name" defaultValue={s.legal_name} /></Field>
             <Field label="Trading name"><input name="business_name" defaultValue={s.business_name} /></Field>
-            <Field label="Registered company name"><input name="legal_name" defaultValue={s.legal_name} /></Field>
+            <Field label="TikTok Shop account"><input name="tiktok_account" defaultValue={(s as any).tiktok_account ?? 'CNL Sells'} /></Field>
             <Field label="Registered address" className="sm:col-span-2"><input name="address" defaultValue={s.address} /></Field>
             <Field label="Company number"><input name="company_number" defaultValue={s.company_number} /></Field>
             <Field label="Corporation Tax UTR"><input name="utr" defaultValue={s.utr} /></Field>
@@ -80,9 +83,15 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             <Field label="Accountant"><input name="accountant" defaultValue={s.accountant} /></Field>
             <Field label="Accountant email"><input type="email" name="accountant_email" defaultValue={s.accountant_email} /></Field>
             <Field label="VAT registered?"><select name="vat" defaultValue={s.vat_registered ? 'yes' : 'no'}><option value="no">No</option><option value="yes">Yes</option></select></Field>
+            <div className="sm:col-span-2 mt-2 border-t border-line pt-4 text-[14px] font-bold">On your wholesale invoices</div>
+            <Field label="Invoice email"><input type="email" name="invoice_email" defaultValue={(s as any).invoice_email ?? ''} /></Field>
+            <Field label="Payment terms (days)"><input name="invoice_terms_days" inputMode="numeric" defaultValue={(s as any).invoice_terms_days ?? 14} /></Field>
+            <Field label="Pay to: account name"><input name="pay_account_name" defaultValue={(s as any).pay_account_name ?? ''} /></Field>
+            <Field label="Sort code"><input name="pay_sort_code" inputMode="numeric" defaultValue={(s as any).pay_sort_code ?? ''} /></Field>
+            <Field label="Account number"><input name="pay_account_no" inputMode="numeric" defaultValue={(s as any).pay_account_no ?? ''} /></Field>
             <div className="flex items-end"><Submit className="w-full">Save details</Submit></div>
           </form>
-          <p className="mt-4 text-[13px] text-taupe">Your incorporation date, accounting reference date (year end) and confirmation statement date are on the Companies House register. Search "CNL Sells" at find-and-update.company-information.service.gov.uk.</p>
+          <p className="mt-4 text-[13px] text-taupe">Your incorporation date, accounting reference date (year end) and confirmation statement date are on the Companies House register. Search "Butterflybrands" at find-and-update.company-information.service.gov.uk.</p>
         </Card>
         <div className="space-y-6">
           <Card title="Logins">

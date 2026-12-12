@@ -31,7 +31,7 @@ export default async function Me() {
   return (
     <div className="mx-auto max-w-4xl">
       <h1 className="display text-5xl leading-none sm:text-6xl">Hi {first}</h1>
-      <p className="mt-2 text-[15px] text-ink2">Your shifts, hours and pay at CNL Sells.</p>
+      <p className="mt-2 text-[15px] text-ink2">Your shifts, hours and pay at Butterflybrands.</p>
 
       <section className="mt-6 overflow-hidden rounded-3xl bg-ink text-white">
         <div className="p-6 sm:p-8">
