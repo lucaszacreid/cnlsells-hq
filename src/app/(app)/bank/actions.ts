@@ -58,10 +58,35 @@ async function recordOne(id: number) {
     const [ex] = await sql`select id from expenses where amount_pence = ${amt} and date between ${from} and ${to} and id not in (select link_id from bank_txns where link_type in ('exp','oh') and link_id is not null) limit 1`;
     if (ex) link_id = ex.id;
     else { const [n] = await sql`insert into expenses (date, category, supplier, description, amount_pence, method, overhead_id) values (${t.date}, ${category}, ${supplier}, ${'From bank statement'}, ${amt}, ${'Bank'}, ${overhead_id}) returning id`; link_id = n.id; }
-  } else if (kind === 'stock') {
-    const [p] = await sql`select id from invoice_payments where invoice_id = ${Number(ref)} and amount_pence = ${amt} and date between ${addDays(t.date, -7)} and ${addDays(t.date, 7)} limit 1`;
-    if (p) link_id = p.id;
-    else { const [n] = await sql`insert into invoice_payments (invoice_id, date, amount_pence, method, note) values (${Number(ref)}, ${t.date}, ${amt}, ${'Bank'}, ${'From bank statement'}) returning id`; link_id = n.id; }
+  } else if (kind === 'stock' || kind === 'stockpay') {
+    // Supplier payments rarely line up 1:1 with invoices (deposits, lump sums), so reconcile per supplier:
+    // first use up payments you already entered on that supplier's invoices, then pay off their unpaid invoices oldest first,
+    // and anything left over is flagged as paid with no invoice in the HQ yet.
+    let supplier = '';
+    if (kind === 'stock') { const [inv] = await sql`select supplier from stock_invoices where id = ${Number(ref)}`; supplier = inv?.supplier || ''; }
+    else supplier = (String(t.description).match(/^To\s+([^•]+)/i) || [])[1]?.trim() || '';
+    const sameSup = sql`(lower(regexp_replace(i.supplier, '[^a-zA-Z0-9]', '', 'g')) = lower(regexp_replace(${supplier}, '[^a-zA-Z0-9]', '', 'g')))`;
+    const [pu] = await sql`select coalesce(sum(p.amount_pence),0)::bigint t from invoice_payments p join stock_invoices i on i.id = p.invoice_id where ${sameSup} and p.note not like 'From bank statement%'`;
+    const supKey = 'sup:' + supplier.toLowerCase().replace(/[^a-z0-9]/g, '') + ';';
+    const prev = await sql`select note from bank_txns where status = 'recorded' and note like ${supKey + '%'}`;
+    const bu = { t: prev.reduce((a: number, r: any) => a + (Number((String(r.note).match(/covered:(\d+)/) || [])[1]) || 0), 0) };
+    const covered = Math.max(0, Number(pu.t) - Number(bu.t));
+    if (supplier && amt <= covered + 100) { link_type = 'stockcov'; await sql`update bank_txns set note = ${supKey + 'covered:' + amt} where id = ${id}`; }
+    else {
+      const usedCover = Math.min(covered, amt);
+      let left = amt - usedCover;
+      const unpaid = supplier ? await sql`select i.id, (i.total_pence - coalesce((select sum(amount_pence) from invoice_payments p where p.invoice_id = i.id),0))::bigint owed
+        from stock_invoices i where ${sameSup} order by i.order_date, i.id` : [];
+      for (const u of unpaid) {
+        if (left <= 0) break;
+        const owed = Number(u.owed); if (owed <= 0) continue;
+        const pay = Math.min(owed, left);
+        const [n] = await sql`insert into invoice_payments (invoice_id, date, amount_pence, method, note) values (${u.id}, ${t.date}, ${pay}, 'Bank', ${'From bank statement #' + id}) returning id`;
+        link_id ??= n.id; left -= pay;
+      }
+      link_type = 'stockpart';
+      await sql`update bank_txns set note = ${supKey + 'covered:' + usedCover + (left > 0 ? ';noinvoice:' + left : '')} where id = ${id}`;
+    }
   } else if (kind === 'cust') {
     const deals = await sql`select d.id, (d.total_pence - d.credit_used_pence - coalesce((select sum(amount_pence) from deal_payments p where p.deal_id = d.id),0))::bigint owed
       from wholesale_deals d where d.customer_id = ${Number(ref)} and d.status <> 'cancelled' order by d.date`;
@@ -130,7 +155,8 @@ async function undoOne(id: number) {
     if (t.link_type === 'team') await sql`delete from shifts where id = ${t.link_id} and notes = 'Paid from bank (no shift logged)'`;
     if (t.link_type === 'wnew') await sql`delete from wholesale_deals where id = ${t.link_id} and notes = 'Added from bank statement'`;
   }
-  await sql`update bank_txns set status = 'new', link_type = '', link_id = null where id = ${id}`;
+  await sql`delete from invoice_payments where note = ${'From bank statement #' + id}`;
+  await sql`update bank_txns set status = 'new', link_type = '', link_id = null, note = case when note like 'sup:%' then '' else note end where id = ${id}`;
 }
 
 export async function fixMisread() {

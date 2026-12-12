@@ -23,6 +23,7 @@ export default async function Bank({ searchParams }: { searchParams: Promise<{ s
     coalesce(sum(amount_pence) filter (where amount_pence > 0),0)::bigint inn, coalesce(-sum(amount_pence) filter (where amount_pence < 0),0)::bigint out,
     count(*) filter (where status = 'new')::int todo, count(*) filter (where status = 'new' and category <> '')::int ready from bank_txns`;
   const [mis] = await sql.unsafe(`select count(*)::int n from bank_txns where ${MISREAD}`);
+  const noinv = await sql`select min(trim(substring(description from '^To ([^•]+)'))) sup, sum(substring(note from 'noinvoice:([0-9]+)')::bigint)::bigint t from bank_txns where note like '%noinvoice:%' group by substring(note from 'sup:([a-z0-9]+);')`;
   const [bal] = await sql`select date, balance_pence from bank_txns where balance_pence is not null order by date desc, id desc limit 1`;
   const months = await sql`select to_char(date,'YYYY-MM') m, coalesce(sum(amount_pence) filter (where amount_pence > 0),0)::bigint inn, coalesce(-sum(amount_pence) filter (where amount_pence < 0),0)::bigint out, count(*)::int n from bank_txns group by 1 order by 1`;
   const cats = await sql`select category, sum(amount_pence)::bigint t, count(*)::int n from bank_txns where category <> '' group by 1 order by abs(sum(amount_pence)) desc`;
@@ -62,6 +63,7 @@ export default async function Bank({ searchParams }: { searchParams: Promise<{ s
           <Stat label="Money out" value={gbp(sum.out, { dp: false })} />
           <Stat label="Bank balance" value={bal ? gbp(bal.balance_pence, { dp: false }) : '—'} sub={bal ? `on ${fmtDate(bal.date)}` : 'no balance column in the statement'} tone="dark" />
         </Grid></div>
+        {noinv.length > 0 && <div className="mt-4 rounded-2xl border-2 border-gold bg-gold/10 p-4 text-[15px]"><b>Stock paid with no invoice in the HQ:</b> {noinv.map((n: any) => `${n.sup} ${gbp(n.t)}`).join(' · ')}. Upload those invoices in Stock & invoices so the units and cost are counted.</div>}
         {gaps.length > 0 && <div className="mt-4 rounded-2xl border-2 border-gold bg-gold/10 p-4 text-[15px]"><b>Missing months?</b> No transactions for {gaps.map(g => fmtMonth(g)).join(', ')}. If the account was used then, add that statement too.</div>}
 
         <div className="mt-6 grid gap-6 lg:grid-cols-2">
