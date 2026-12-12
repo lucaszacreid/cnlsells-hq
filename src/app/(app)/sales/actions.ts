@@ -67,10 +67,14 @@ export async function importStreams(rows: import('@/lib/tiktokImport').LiveRow[]
       orders: int(r.orders), customers: int(r.customers), views: int(r.views), impressions: int(r.impressions), new_followers: int(r.new_followers),
       likes: int(r.likes), comments: int(r.comments), shares: int(r.shares),
     };
-    const title = String(r.title || '').slice(0, 200), gross = int(r.gross_pence), items = int(r.items_sold);
-    const [ex] = await sql`select id, source from streams where room_id = ${room}`;
+    const title = (String(r.title || '') === '--' ? '' : String(r.title || '')).slice(0, 200) || `Live ${date}`, gross = int(r.gross_pence), items = int(r.items_sold);
+    const [ex] = await sql`select * from streams where room_id = ${room}`;
     if (ex) {
-      await sql`update streams set ${sql(stats)}, title = ${title}, date = ${date}, items_sold = ${items} where id = ${ex.id}`;
+      // keep anything this paste doesn't carry (e.g. customers, likes) instead of zeroing it
+      const keep: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(stats)) keep[k] = (v === 0 || v === '') && ex[k] ? ex[k] : v;
+      const t2 = !title || title === '--' || title === 'TikTok LIVE' ? ex.title : title;
+      await sql`update streams set ${sql(keep)}, title = ${t2}, date = ${date}, items_sold = ${items || ex.items_sold} where id = ${ex.id}`;
       if (ex.source === 'tiktok') await sql`update streams set gross_pence = ${gross} where id = ${ex.id}`;
       updated++; continue;
     }
