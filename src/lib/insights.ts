@@ -72,6 +72,14 @@ export async function insights(asOf = today()) {
       sold: 0, left: N(i.units), revenue: 0, net: 0, firstSale: null, lastSale: null, paidBackOn: null, profitSoFar: 0, marginOnSold: 0, projected: 0, projectedMargin: 0 };
   });
   const lastCost = batches.length ? batches[batches.length - 1].unitCost : 0;
+  // units linked to a specific wholesale deal come off their own batch at that deal's price
+  const alloc = await sql`select ds.invoice_id, ds.units, d.date, (d.total_pence - d.credit_used_pence)::numeric / nullif(d.units, 0) aov
+    from deal_stock ds join wholesale_deals d on d.id = ds.deal_id where d.status <> 'cancelled' and d.date <= ${asOf}`;
+  for (const a of alloc) {
+    const b = batches.find(b => b.id === a.invoice_id); if (!b) continue;
+    const u = Math.min(b.left, N(a.units)); b.left -= u; b.sold += u; b.revenue += u * N(a.aov); b.net += u * N(a.aov);
+    b.firstSale ??= a.date; b.lastSale = a.date; if (!b.paidBackOn && b.net >= b.cost) b.paidBackOn = a.date;
+  }
   // consume stock first-in-first-out; only batches that had arrived by the sale date (or any, if none had)
   function consume(date: string, qty: number, aov: number, netPerItem: number) {
     let cogs = 0, left = qty; const used: string[] = [];
