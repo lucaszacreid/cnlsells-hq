@@ -7,7 +7,9 @@ import { ConfirmDelete } from '@/components/client';
 import { gbp } from '@/lib/money';
 import { fmtDate, fmtMonth, addMonths } from '@/lib/dates';
 import { EXPENSE_CATEGORIES } from '@/lib/categories';
-import { importBank, setCategory, recordTxn, recordAll, undoTxn, deleteAllBank } from './actions';
+import { importBank, setCategory, recordTxn, recordAll, undoTxn, deleteAllBank, fixMisread } from './actions';
+import { MISREAD } from '@/lib/bankRules';
+import { FixMisread } from '@/components/BankBits';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,6 +22,7 @@ export default async function Bank({ searchParams }: { searchParams: Promise<{ s
   const [sum] = await sql`select count(*)::int n, min(date) first, max(date) last,
     coalesce(sum(amount_pence) filter (where amount_pence > 0),0)::bigint inn, coalesce(-sum(amount_pence) filter (where amount_pence < 0),0)::bigint out,
     count(*) filter (where status = 'new')::int todo, count(*) filter (where status = 'new' and category <> '')::int ready from bank_txns`;
+  const [mis] = await sql.unsafe(`select count(*)::int n from bank_txns where ${MISREAD}`);
   const [bal] = await sql`select date, balance_pence from bank_txns where balance_pence is not null order by date desc, id desc limit 1`;
   const months = await sql`select to_char(date,'YYYY-MM') m, coalesce(sum(amount_pence) filter (where amount_pence > 0),0)::bigint inn, coalesce(-sum(amount_pence) filter (where amount_pence < 0),0)::bigint out, count(*)::int n from bank_txns group by 1 order by 1`;
   const cats = await sql`select category, sum(amount_pence)::bigint t, count(*)::int n from bank_txns where category <> '' group by 1 order by abs(sum(amount_pence)) desc`;
@@ -49,6 +52,9 @@ export default async function Bank({ searchParams }: { searchParams: Promise<{ s
       <PageHeader title="Bank" sub="Bring in every business bank statement since the account opened. Each line is sorted for you (stock, costs, payouts, team pay) and, once you record it, it feeds the profit numbers without double counting what's already here." />
       <Card title="Add a statement"><BankImport save={importBank} /></Card>
 
+      {mis.n > 0 && <div className="mt-6 rounded-2xl border-2 border-red bg-red/5 p-5"><div className="text-[17px] font-bold">{mis.n} lines from an earlier PDF upload were misread</div>
+        <p className="mt-1 text-[15px] text-ink2">Amounts over £1,000 lost their first digit and fees came in as separate lines. Fixing removes those lines and anything they recorded, keeps your choices (team, regular costs, wholesale customers) on the correct lines, and leaves the correct lines ready to record.</p>
+        <div className="mt-3"><FixMisread action={fixMisread} /></div></div>}
       {sum.n > 0 ? <>
         <div className="mt-6"><Grid>
           <Stat label="Statements cover" value={<span className="text-[22px]">{fmtDate(sum.first)} – {fmtDate(sum.last)}</span>} sub={`${sum.n} transactions`} />

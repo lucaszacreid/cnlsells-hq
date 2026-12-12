@@ -1,3 +1,6 @@
+/** Lines from an earlier, misread PDF upload (amounts cut at the thousands, fees on their own line). */
+export const MISREAD = `description like '%Completed Main%' or description like 'Fee:%'`;
+
 // Suggests what each bank transaction is. The user can always change it before recording.
 
 export const EXP_KEYWORDS: [RegExp, string][] = [

@@ -74,3 +74,11 @@ export function RecordAll({ action, count }: { action: () => Promise<number>; co
   return <button disabled={pending} onClick={() => start(async () => { setDone(await action()); router.refresh(); })} className="rounded-xl bg-ink px-4 py-2.5 text-[14px] font-bold text-white">
     {pending ? 'Recording…' : done != null ? `Recorded ${done}` : `Record all ${count} sorted lines`}</button>;
 }
+
+export function FixMisread({ action }: { action: () => Promise<{ removed: number; kept: number }> }) {
+  const [pending, start] = useTransition();
+  const [r, setR] = useState<{ removed: number; kept: number } | null>(null);
+  const router = useRouter();
+  return r ? <p className="font-semibold text-good">Removed {r.removed} misread lines, kept {r.kept} of your choices.</p>
+    : <button disabled={pending} onClick={() => start(async () => { setR(await action()); router.refresh(); })} className="rounded-xl bg-red px-4 py-2.5 text-[15px] font-bold text-white">{pending ? 'Fixing…' : 'Fix misread lines'}</button>;
+}

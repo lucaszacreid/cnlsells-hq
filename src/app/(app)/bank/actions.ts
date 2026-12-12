@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { addDays } from '@/lib/dates';
-import { suggest, type Ctx } from '@/lib/bankRules';
+import { suggest, MISREAD, type Ctx } from '@/lib/bankRules';
 import type { BankRow } from '@/lib/bankImport';
 
 async function context(): Promise<Ctx> {
@@ -74,6 +74,8 @@ async function recordOne(id: number) {
     }
   } else if (kind === 'team') {
     // mark their unpaid shifts as paid; if there are none, log the payment as a paid shift so labour shows in the profit numbers
+    const already = await sql`select id from shifts where person_id = ${Number(ref)} and paid and paid_date = ${t.date} limit 1`;
+    if (already.length) { await sql`update bank_txns set status = 'recorded', link_type = 'team', link_id = null where id = ${id}`; return true; }
     const unpaid = await sql`select id, pay_pence from shifts where person_id = ${Number(ref)} and not paid and date <= ${t.date} order by date`;
     let left = amt; const ids: number[] = [];
     for (const s of unpaid) { if (Number(s.pay_pence) <= left) { ids.push(s.id); left -= Number(s.pay_pence); } }
@@ -114,8 +116,8 @@ export async function recordAll() {
   revalidatePath('/', 'layout');
   return n;
 }
-export async function undoTxn(id: number) {
-  await requireUser('owner');
+export async function undoTxn(id: number) { await requireUser('owner'); await undoOne(id); revalidatePath('/', 'layout'); }
+async function undoOne(id: number) {
   const sql = db();
   const [t] = await sql`select * from bank_txns where id = ${id}`;
   if (!t) return;
@@ -129,7 +131,36 @@ export async function undoTxn(id: number) {
     if (t.link_type === 'wnew') await sql`delete from wholesale_deals where id = ${t.link_id} and notes = 'Added from bank statement'`;
   }
   await sql`update bank_txns set status = 'new', link_type = '', link_id = null where id = ${id}`;
+}
+
+export async function fixMisread() {
+  await requireUser('owner');
+  const sql = db();
+  const bad = await sql.unsafe(`select * from bank_txns where ${MISREAD} order by date, id`);
+  const good = await sql.unsafe(`select * from bank_txns where not (${MISREAD}) order by date, id`);
+  const used = new Set<number>();
+  const IN_KINDS = ['tiktok', 'whatnot', 'wnew', 'cust', 'refund', 'other_in'];
+  let kept = 0;
+  for (const b of bad) {
+    if (!String(b.description).startsWith('Fee:')) {
+      const core = String(b.description).replace(/^(CAR|MOS|MOA|MOR|ATM|FEE|TRA)\s+/, '').replace(/\s*Completed Main.*$/, '').replace(/\s*•\s*$/, '').trim().toLowerCase();
+      const digits = String(Math.abs(Number(b.amount_pence)));
+      const cands = good.filter((g: any) => !used.has(g.id) && g.date === b.date && String(g.description).toLowerCase().startsWith(core.slice(0, 30)));
+      const g = cands.find((g: any) => String(Math.abs(Number(g.amount_pence))).endsWith(digits)) || cands[0];
+      if (g) {
+        used.add(g.id);
+        const cat = String(b.category || ''), kind = cat.split(':')[0];
+        const signOk = (IN_KINDS.includes(kind)) === (Number(g.amount_pence) > 0);
+        if (g.status === 'new' && signOk && (['team', 'oh', 'cust'].includes(kind) || cat === 'exp:Freelancers & casual staff')) {
+          await sql`update bank_txns set category = ${cat}, note = 'from your earlier sorting' where id = ${g.id}`; kept++;
+        }
+      }
+    }
+    await undoOne(b.id);
+    await sql`delete from bank_txns where id = ${b.id}`;
+  }
   revalidatePath('/', 'layout');
+  return { removed: bad.length, kept };
 }
 export async function deleteAllBank() {
   await requireUser('owner');
