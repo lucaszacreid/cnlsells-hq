@@ -45,8 +45,14 @@ export async function insights(asOf = today()) {
   const basis: 'stock' | 'fees' = s.margin_basis === 'stock' ? 'stock' : 'fees';
   const vatReg = !!s.vat_registered;
 
-  const invs = await sql`select id, supplier, invoice_no, coalesce(received_date, order_date) d, units, total_pence, coalesce(vat_pence,0) vat_pence, status
-    from stock_invoices where units > 0 order by coalesce(received_date, order_date), id`;
+  // when each batch really arrived: the earliest of its invoice date, received date, or the day it was paid from the bank
+  // (an invoice keyed in later often carries the wrong date)
+  const invs = await sql`select i.id, i.supplier, i.invoice_no, i.units, i.total_pence, coalesce(i.vat_pence,0) vat_pence, i.status,
+      least(i.order_date, coalesce(i.received_date, i.order_date),
+        (select min(b.date) from bank_txns b where b.amount_pence < 0 and abs(-b.amount_pence - i.total_pence) <= 100
+           and lower(regexp_replace(b.description, '[^a-zA-Z0-9]', '', 'g')) like '%' || lower(regexp_replace(i.supplier, '[^a-zA-Z0-9]', '', 'g')) || '%'))::text d
+    from stock_invoices i where i.units > 0`;
+  invs.sort((a: any, b: any) => (a.d < b.d ? -1 : a.d > b.d ? 1 : a.id - b.id));
   const streams = await sql`select id, date, title, platform, start_at, duration_mins, items_sold, gross_pence, fees_pence, shipping_pence, refunds_pence, cogs_pence
     from streams where items_sold > 0 and date <= ${asOf} order by date, start_at nulls first, id`;
   // wholesale deals that consume general stock (brokered deals and deals with their own cost carry their own cost)
