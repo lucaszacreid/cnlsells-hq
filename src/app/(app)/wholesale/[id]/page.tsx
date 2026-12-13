@@ -1,3 +1,4 @@
+import { SITE } from '@/lib/brand';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
@@ -44,7 +45,7 @@ export default async function DealPage({ params, searchParams }: { params: Promi
   const sellCpu = units ? d.net / units : 0, supCpu = dd.supplier_cpu_pence != null ? Number(dd.supplier_cpu_pence) : units && supCost ? supCost / units : null;
   const profit = d.cost == null ? null : d.net - d.cost;
   const cashHeld = d.paid - costPaid;
-  const trackUrl = dd.track_token ? `https://cnlsells-hq.vercel.app/track/${dd.track_token}` : null;
+  const trackUrl = dd.track_token ? `${SITE}/track/${dd.track_token}` : null;
   return (
     <>
       <PageHeader title={`${d.invoice_no || 'Deal'} · ${d.customer}`} sub={<>{(d as any).deal_type === 'broker' && <Badge tone="dark">Brokered pre-order</Badge>} {fmtDate(d.date)} · {d.description} {saved && <Badge tone="good">Saved</Badge>}</>}

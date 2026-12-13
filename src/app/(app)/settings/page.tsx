@@ -1,3 +1,4 @@
+import { BRAND } from '@/lib/brand';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import bcrypt from 'bcryptjs';
@@ -72,7 +73,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <form action={saveBusiness} className="grid gap-4 sm:grid-cols-2">
             <Field label="Registered company name (on invoices)"><input name="legal_name" defaultValue={s.legal_name} /></Field>
             <Field label="Trading name"><input name="business_name" defaultValue={s.business_name} /></Field>
-            <Field label="TikTok Shop account"><input name="tiktok_account" defaultValue={(s as any).tiktok_account ?? 'CNL Sells'} /></Field>
+            <Field label="TikTok Shop account"><input name="tiktok_account" defaultValue={(s as any).tiktok_account ?? ''} /></Field>
             <Field label="Registered address" className="sm:col-span-2"><input name="address" defaultValue={s.address} /></Field>
             <Field label="Company number"><input name="company_number" defaultValue={s.company_number} /></Field>
             <Field label="Corporation Tax UTR"><input name="utr" defaultValue={s.utr} /></Field>
@@ -91,7 +92,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             <Field label="Account number"><input name="pay_account_no" inputMode="numeric" defaultValue={(s as any).pay_account_no ?? ''} /></Field>
             <div className="flex items-end"><Submit className="w-full">Save details</Submit></div>
           </form>
-          <p className="mt-4 text-[13px] text-taupe">Your incorporation date, accounting reference date (year end) and confirmation statement date are on the Companies House register. Search "Butterflybrands" at find-and-update.company-information.service.gov.uk.</p>
+          <p className="mt-4 text-[13px] text-taupe">Your incorporation date, accounting reference date (year end) and confirmation statement date are on the Companies House register. Search "{BRAND.name}" at find-and-update.company-information.service.gov.uk.</p>
         </Card>
         <div className="space-y-6">
           <Card title="Logins">

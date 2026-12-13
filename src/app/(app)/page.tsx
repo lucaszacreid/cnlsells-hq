@@ -1,3 +1,4 @@
+import { BRAND } from '@/lib/brand';
 import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
 import { getSettings, financialYear, totals, stockPosition, monthly, vatStatus, deals } from '@/lib/finance';
@@ -40,7 +41,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <PageHeader title="Dashboard" sub={<>Where Butterflybrands stands {range.label}.</>}
+      <PageHeader title="Dashboard" sub={<>Where {BRAND.name} stands {range.label}.</>}
         actions={<><Btn href="/pick-pack">Pick &amp; Pack</Btn><Btn href="/sales/new" variant="light">+ Stream</Btn><Btn href="/wholesale/new" variant="light">+ Wholesale deal</Btn><Btn href="/stock/new" variant="light">+ Stock invoice</Btn><Btn href="/expenses" variant="light">+ Expense</Btn></>} />
       <div className="mb-5 flex flex-wrap gap-2">{tab('month', 'This month')}{tab('fy', 'Financial year')}{tab('all', 'All time')}</div>
 

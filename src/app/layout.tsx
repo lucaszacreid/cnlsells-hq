@@ -1,7 +1,8 @@
+import { BRAND } from '@/lib/brand';
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
 
-export const metadata: Metadata = { title: 'Butterflybrands HQ', description: 'Stock, sales, accounts and pick & pack for Butterflybrands Ltd (CNL Sells on TikTok)' };
+export const metadata: Metadata = { title: `${BRAND.name} HQ`, description: `Stock, sales, accounts and pick & pack for ${BRAND.name}` };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#221d0b' };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

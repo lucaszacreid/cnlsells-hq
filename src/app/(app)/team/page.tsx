@@ -1,3 +1,4 @@
+import { SITE } from '@/lib/brand';
 import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
 import { db } from '@/lib/db';
@@ -87,7 +88,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ m
                 <Field label="Password (8+)"><input type="text" name="password" minLength={8} required autoComplete="off" /></Field>
                 <div className="sm:col-span-2"><Submit variant="light">{e.email ? 'Reset password' : 'Create login'}</Submit></div>
               </form>
-              <p className="mt-3 text-[13px]">Login link: <b>https://cnlsells-hq.vercel.app/login</b></p>
+              <p className="mt-3 text-[13px]">Login link: <b>{SITE}/login</b></p>
             </div>)}
           <p className="mt-4 text-[13px] text-ink2">Paying people as freelancers only works if they're genuinely self-employed. If someone works regular set hours under your direction, HMRC may treat them as an employee. Check with Burgoyne Carey or HMRC's CEST tool.</p>
         </Card>
