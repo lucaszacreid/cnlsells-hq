@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ACCOUNTANT } from '@/lib/brand';
 import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth';
 import { db } from '@/lib/db';
@@ -154,7 +155,7 @@ export default async function Numbers({ searchParams }: { searchParams: Promise<
             <div className="text-sm font-bold uppercase tracking-wide">VAT threshold countdown</div>
             {vat.crossed ? <>
               <div className="display mt-2 text-[clamp(48px,8vw,96px)] leading-[.9]">Over £90k</div>
-              <p className="mt-3 text-[15px]">Rolling 12-month sales are {gbp(vat.rolling, { dp: false })}. You must register for VAT within 30 days of the end of the month you went over. Speak to Burgoyne Carey now.</p>
+              <p className="mt-3 text-[15px]">Rolling 12-month sales are {gbp(vat.rolling, { dp: false })}. You must register for VAT within 30 days of the end of the month you went over. Speak to {ACCOUNTANT} now.</p>
             </> : <>
               <div className="display num mt-2 text-[clamp(48px,8vw,96px)] leading-[.9]">{gbp(vat.remaining, { dp: false })}</div>
               <div className="mt-1 text-lg font-bold">to go before you must register</div>
@@ -185,9 +186,9 @@ export default async function Numbers({ searchParams }: { searchParams: Promise<
               <li><b className="text-ink">How it works:</b> HMRC looks at your sales over any rolling 12 months. Each month, that month's sales are added and the month from a year ago drops off.</li>
               <li><b className="text-ink">Two paces:</b> at your last 30 days ({gbp(vat.perDay30 * 30.4, { dp: false })} a month) you'd use up the remaining {gbp(vat.remaining, { dp: false })} in about <b className="text-ink">{vat.daysAtPace ?? '—'} days</b>; at your average pace so far ({gbp(vat.perMonth, { dp: false })} a month) you'd cross {vat.crossMonth ? <>in <b className="text-ink">{fmtMonth(vat.crossMonth)}</b></> : <b className="text-ink">not within 3 years</b>}. Averaging under {gbp(vat.safeMonthly, { dp: false })} a month over any 12 keeps you below it.</li>
               <li><b className="text-ink">If you go over:</b> tell HMRC within 30 days of the end of the month you went over, and charge VAT from the first day of the month after that. Separately, if you expect more than £90k in the next 30 days alone (a huge wholesale deal), you must register straight away.</li>
-              <li><b className="text-ink">When you register,</b> VAT is charged on standard-rated sales: about a sixth of the price goes to HMRC (children's clothes are usually zero-rated). On {gbp(vat.perMonth, { dp: false })} a month that could be up to {gbp(vat.perMonth / 6, { dp: false })} a month, so plan prices with Burgoyne Carey before you reach it.</li>
+              <li><b className="text-ink">When you register,</b> VAT is charged on standard-rated sales: about a sixth of the price goes to HMRC (children's clothes are usually zero-rated). On {gbp(vat.perMonth, { dp: false })} a month that could be up to {gbp(vat.perMonth / 6, { dp: false })} a month, so plan prices with ' + ACCOUNTANT + ' before you reach it.</li>
             </ul>
-            <p className="mt-3 text-[12px] text-taupe">Counts TikTok and Whatnot sales (GMV) and wholesale deals. If Whatnot only has payouts imported (not shows), those are used, which slightly understates sales. Not tax advice: check the figure with Burgoyne Carey as you get close.</p>
+            <p className="mt-3 text-[12px] text-taupe">Counts TikTok and Whatnot sales (GMV) and wholesale deals. If Whatnot only has payouts imported (not shows), those are used, which slightly understates sales. Not tax advice: check the figure with {ACCOUNTANT} as you get close.</p>
           </div>
         </div>
       </section>

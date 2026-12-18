@@ -1,9 +1,11 @@
 import { SITE } from '@/lib/brand';
+import { ACCOUNTANT } from '@/lib/brand';
 import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { gbp, pounds } from '@/lib/money';
 import { fmtDate, fmtMonth, monthStart, monthEnd, addMonths, addDays, today } from '@/lib/dates';
+import { ACADEMY } from '@/lib/mode';
 import { PageHeader, Card, Field, Badge, Empty, Stat } from '@/components/ui';
 import { Submit, ConfirmDelete } from '@/components/client';
 import { savePerson, addShift, deleteShift, markPaid, addRota, deleteRota, markWorked, createLogin } from './actions';
@@ -31,7 +33,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ m
   const active = people.filter((p: any) => p.active);
   return (
     <>
-      <PageHeader title="Team & hours" sub="Plan the rota, confirm hours worked, and keep track of what everyone has earned and been paid. Each person can log in to see their own shifts and pay." />
+      <PageHeader title={ACADEMY ? "Coaches & pay" : "Team & hours"} sub={ACADEMY ? "Coaches and helpers: log the sessions they run, what they have earned and what has been paid. Each coach can log in to see their own sessions and pay." : "Plan the rota, confirm hours worked, and keep track of what everyone has earned and been paid. Each person can log in to see their own shifts and pay."} />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Card title="Rota: upcoming shifts">
@@ -90,7 +92,7 @@ export default async function Team({ searchParams }: { searchParams: Promise<{ m
               </form>
               <p className="mt-3 text-[13px]">Login link: <b>{SITE}/login</b></p>
             </div>)}
-          <p className="mt-4 text-[13px] text-ink2">Paying people as freelancers only works if they're genuinely self-employed. If someone works regular set hours under your direction, HMRC may treat them as an employee. Check with Burgoyne Carey or HMRC's CEST tool.</p>
+          <p className="mt-4 text-[13px] text-ink2">Paying people as freelancers only works if they're genuinely self-employed. If someone works regular set hours under your direction, HMRC may treat them as an employee. Check with ' + ACCOUNTANT + ' or HMRC's CEST tool.</p>
         </Card>
       </div>
 

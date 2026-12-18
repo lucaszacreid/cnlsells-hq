@@ -6,6 +6,7 @@ import bcrypt from 'bcryptjs';
 import { requireUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { getSettings } from '@/lib/finance';
+import { ACADEMY } from '@/lib/mode';
 import { PageHeader, Card, Field, Badge } from '@/components/ui';
 import { Submit, ConfirmDelete } from '@/components/client';
 
@@ -82,7 +83,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <form action={saveBusiness} className="grid gap-4 sm:grid-cols-2">
             <Field label="Registered company name (on invoices)"><input name="legal_name" defaultValue={s.legal_name} /></Field>
             <Field label="Trading name"><input name="business_name" defaultValue={s.business_name} /></Field>
-            <Field label="TikTok Shop account"><input name="tiktok_account" defaultValue={(s as any).tiktok_account ?? ''} /></Field>
+            {ACADEMY ? <input type="hidden" name="tiktok_account" value={(s as any).tiktok_account ?? ''} /> : <Field label="TikTok Shop account"><input name="tiktok_account" defaultValue={(s as any).tiktok_account ?? ''} /></Field>}
             <Field label="Registered address" className="sm:col-span-2"><input name="address" defaultValue={s.address} /></Field>
             <Field label="Company number"><input name="company_number" defaultValue={s.company_number} /></Field>
             <Field label="Corporation Tax UTR"><input name="utr" defaultValue={s.utr} /></Field>
@@ -101,12 +102,12 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             <Field label="Account number"><input name="pay_account_no" inputMode="numeric" defaultValue={(s as any).pay_account_no ?? ''} /></Field>
             <div className="flex items-end"><Submit className="w-full">Save details</Submit></div>
           </form>
-          <form action={saveTerms} className="mt-6 border-t border-line pt-4">
+          {!ACADEMY && <form action={saveTerms} className="mt-6 border-t border-line pt-4">
             <div className="text-[14px] font-bold">Conditions of Sale</div>
             <p className="mb-2 text-[13px] text-taupe">Printed on page 2 of every wholesale invoice and shown on the buyer's tracker link. A line starting "1.", "2." etc. is a heading. {'{company}'} becomes your registered name.</p>
             <textarea name="sale_terms" rows={14} className="w-full font-mono text-[12px]" defaultValue={(s as any).sale_terms?.trim() || DEFAULT_TERMS} />
             <div className="mt-2 flex flex-wrap gap-2"><Submit variant="light">Save conditions</Submit>{(s as any).sale_terms?.trim() && <button name="reset" value="1" className="rounded-lg px-3 py-2 text-[13px] font-bold underline">Reset to the standard wording</button>}</div>
-          </form>
+          </form>}
           <p className="mt-4 text-[13px] text-taupe">Your incorporation date, accounting reference date (year end) and confirmation statement date are on the Companies House register. Search "{BRAND.name}" at find-and-update.company-information.service.gov.uk.</p>
         </Card>
         <div className="space-y-6">
@@ -118,12 +119,12 @@ export default async function Settings({ searchParams }: { searchParams: Promise
               <Field label="Name"><input name="name" required /></Field>
               <Field label="Email"><input type="email" name="email" required /></Field>
               <Field label="Password (8+)"><input type="password" name="password" minLength={8} required /></Field>
-              <Field label="Access"><select name="role"><option value="staff">Team member: own shifts, hours & pay, plus Pick & Pack</option><option value="owner">Owner: everything</option></select></Field>
+              <Field label="Access"><select name="role"><option value="staff">{ACADEMY ? 'Coach: own sessions & pay' : 'Team member: own shifts, hours & pay, plus Pick & Pack'}</option><option value="owner">Owner: everything</option></select></Field>
               <div className="sm:col-span-2"><Submit>Add login</Submit></div>
             </form>
             <p className="mt-3 text-[13px] text-taupe">Adding an email that already exists resets its password. Tip: create team logins from the Team page so they're linked to their shifts automatically.</p>
           </Card>
-          <Card title="Referral credit">
+          {!ACADEMY && <Card title="Referral credit">
             <form action={saveReferral} className="space-y-3">
               <p className="text-[13px] text-ink2">What a customer earns when someone they referred makes a wholesale deal. You can always change the amount on each deal.</p>
               <div className="grid grid-cols-2 gap-3">
@@ -133,7 +134,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
               <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="first" defaultChecked={s.referral_first_only} className="h-5 w-5" /> Only on the referred customer's first deal</label>
               <Submit variant="light">Save referral settings</Submit>
             </form>
-          </Card>
+          </Card>}
           <Card title="Change my password">
             <form action={changePw} className="flex flex-wrap items-end gap-3"><Field label="New password" className="min-w-48 flex-1"><input type="password" name="password" minLength={8} required /></Field><Submit>Change</Submit></form>
           </Card>

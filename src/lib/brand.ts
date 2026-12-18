@@ -7,3 +7,5 @@ export const BRAND = {
 };
 /** This deployment's own address (Vercel sets VERCEL_PROJECT_PRODUCTION_URL). */
 export const SITE = process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'https://cnlsells-hq.vercel.app');
+/** Accountant's name for help text; the original HQ keeps its own accountant. */
+export const ACCOUNTANT = process.env.NEXT_PUBLIC_ACCOUNTANT || (process.env.NEXT_PUBLIC_BRAND_NAME ? 'your accountant' : 'Burgoyne Carey');

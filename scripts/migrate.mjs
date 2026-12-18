@@ -192,6 +192,26 @@ create table if not exists deal_lines (
   description text not null default '', qty int not null default 0, unit_pence bigint not null default 0, created_at timestamptz default now());
 alter table settings add column if not exists sale_terms text default '';
 
+create table if not exists academy_groups (
+  id serial primary key, name text not null, age_band text default '', coach text default '', weekday int, start_time text default '',
+  venue text default '', monthly_fee_pence bigint default 0, active boolean default true, notes text default '');
+create table if not exists players (
+  id serial primary key, first_name text not null, last_name text default '', dob date, group_id int references academy_groups(id) on delete set null,
+  parent_name text default '', parent_phone text default '', parent_email text default '', emergency_contact text default '',
+  medical text default '', photo_consent boolean default false, joined date default current_date, status text default 'active',
+  fee_pence bigint, position text default '', notes text default '', created_at timestamptz default now());
+create table if not exists academy_sessions (
+  id serial primary key, date date not null, group_id int references academy_groups(id) on delete set null, kind text default 'training',
+  start_time text default '', venue text default '', coach text default '', notes text default '');
+create table if not exists attendance (
+  session_id int not null references academy_sessions(id) on delete cascade, player_id int not null references players(id) on delete cascade,
+  present boolean default true, primary key (session_id, player_id));
+create table if not exists player_fees (
+  id serial primary key, player_id int not null references players(id) on delete cascade, date date not null default current_date,
+  period text, description text default '', amount_pence bigint not null default 0, due_date date,
+  paid_pence bigint default 0, paid_date date, method text default '', created_at timestamptz default now());
+create unique index if not exists player_fees_period on player_fees (player_id, period) where period is not null;
+
 create table if not exists deadlines_done (key text primary key, done_at timestamptz default now());
 create table if not exists custom_deadlines (
   id serial primary key, title text not null, date date not null, notes text default '', done boolean default false);

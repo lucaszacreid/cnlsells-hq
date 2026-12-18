@@ -50,7 +50,7 @@ export type Totals = {
   gross: number; fees: number; shipping: number; refunds: number; payout: number; items: number; streams: number;
   netSales: number; cogs: number; noCogs: number; grossProfit: number; expenses: number; labour: number; netProfit: number;
   byCategory: { category: string; total: number }[]; stockPaid: number; expensesPaidCash: number; labourPaid: number;
-  auctionGross: number; whatnot: number; whatnotPayoutIncome: number; whatnotCogs: number; wholesale: number; wholesaleCogs: number; wholesaleDeals: number; wholesaleNoCost: number; dealPaymentsIn: number;
+  academyFees: number; academyFeesPaid: number; auctionGross: number; whatnot: number; whatnotPayoutIncome: number; whatnotCogs: number; wholesale: number; wholesaleCogs: number; wholesaleDeals: number; wholesaleNoCost: number; dealPaymentsIn: number;
 };
 
 export async function totals(from: string, to: string): Promise<Totals> {
@@ -72,6 +72,8 @@ export async function totals(from: string, to: string): Promise<Totals> {
       count(*) filter (where d.cost_pence is null and a.cost is null and (d.units = 0 or ${BLENDED} is null))::int no_cost
     from wholesale_deals d left join a on a.deal_id = d.id where d.status <> 'cancelled' and d.date between $1 and $2`, [from, to]);
   const [dp] = await sql<{ t: number }[]>`select coalesce(sum(amount_pence),0)::bigint t from deal_payments where date between ${from} and ${to}`;
+  const [af] = await sql<{ c: number; p: number }[]>`select (select coalesce(sum(amount_pence),0) from player_fees where date between ${from} and ${to})::bigint c,
+    (select coalesce(sum(paid_pence),0) from player_fees where paid_date between ${from} and ${to})::bigint p`;
   const [wn] = await sql<{ t: number; shows: number; any_shows: boolean }[]>`select
       (select coalesce(sum(amount_pence),0) from platform_payouts where platform = 'whatnot' and date between ${from} and ${to})::bigint t,
       (select coalesce(sum(gross_pence),0) from streams where platform = 'whatnot' and date between ${from} and ${to})::bigint shows,
@@ -86,11 +88,13 @@ export async function totals(from: string, to: string): Promise<Totals> {
   const n = (x: any) => Number(x) || 0;
   const expenses = cats.reduce((a, c) => a + n(c.total), 0);
   const wSales = n(w.sales), wCogs = Math.round(n(w.cogs));
-  const netSales = n(s.gross) + wSales + whatnot - n(s.fees) - n(s.shipping) - n(s.refunds);
+  const fees = n(af.c);
+  const netSales = n(s.gross) + wSales + whatnot + fees - n(s.fees) - n(s.shipping) - n(s.refunds);
   const grossProfit = netSales - n(s.cogs) - wCogs - whatnotCogs;
   return {
     auctionGross: n(s.gross) - whatnotShows, whatnot: whatnotShows + whatnotPayoutRev, whatnotPayoutIncome: whatnotPayoutRev, whatnotCogs, wholesale: wSales, wholesaleCogs: wCogs, wholesaleDeals: n(w.n), wholesaleNoCost: n(w.no_cost), dealPaymentsIn: n(dp.t),
-    gross: n(s.gross) + wSales + whatnot, fees: n(s.fees), shipping: n(s.shipping), refunds: n(s.refunds), payout: n(s.payout), items: n(s.items), streams: n(s.streams),
+    academyFees: fees, academyFeesPaid: n(af.p),
+    gross: n(s.gross) + wSales + whatnot + fees, fees: n(s.fees), shipping: n(s.shipping), refunds: n(s.refunds), payout: n(s.payout), items: n(s.items), streams: n(s.streams),
     netSales, cogs: Math.round(n(s.cogs)) + wCogs + whatnotCogs, noCogs: n(s.no_cogs), grossProfit: Math.round(grossProfit), expenses, labour: n(l.labour),
     netProfit: Math.round(grossProfit - expenses - n(l.labour)), byCategory: cats.map(c => ({ category: c.category, total: n(c.total) })),
     stockPaid: n(p.paid), expensesPaidCash: expenses, labourPaid: n(l.paid),

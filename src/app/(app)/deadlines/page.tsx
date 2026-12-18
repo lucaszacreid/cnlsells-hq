@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ACCOUNTANT } from '@/lib/brand';
 import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth';
 import { db } from '@/lib/db';
@@ -74,9 +75,9 @@ export default async function Deadlines() {
           <Card title="Always">
             <ul className="list-disc space-y-2 pl-5 text-[14px]">
               <li>Keep all business records (invoices, receipts, bank statements, settlements) for <b>6 years</b> from the end of the financial year they relate to.</li>
-              <li>Since 31 March 2026, Company Tax Returns must be filed through software. Burgoyne Carey handles this.</li>
+              <li>Since 31 March 2026, Company Tax Returns must be filed through software. {ACCOUNTANT} handles this.</li>
               <li>From 1 April 2028, Companies House accounts must also be filed through commercial software.</li>
-              <li>Paying freelancers: keep an invoice or signed record of every payment. If someone works fixed hours under your control, ask Burgoyne Carey whether they should go on payroll.</li>
+              <li>Paying freelancers: keep an invoice or signed record of every payment. If someone works fixed hours under your control, ask {ACCOUNTANT} whether they should go on payroll.</li>
               <li>Not VAT registered: check the VAT meter on the dashboard every month. Register within 30 days of the end of the month your rolling 12-month sales pass £90,000.</li>
             </ul>
           </Card>

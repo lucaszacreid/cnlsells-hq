@@ -1,3 +1,4 @@
+import { ACCOUNTANT } from './brand';
 // Reads a supplier invoice from its text lines (in reading order) into a draft the user checks before saving.
 
 export type DraftLine = { sku: string; description: string; qty: number; unit_pence: number; net_pence: number; vat_pence: number; is_charge: boolean };
@@ -63,6 +64,6 @@ export function parseInvoice(lines: string[], ourNames: string[] = []): InvoiceD
   if (!items.length) warnings.push("Couldn't find the line items. Add them below, or enter the totals by hand.");
   const net = items.reduce((a, l) => a + l.net_pence, 0), vat = items.reduce((a, l) => a + l.vat_pence, 0);
   if (doc_total != null && items.length && Math.abs(net + vat - doc_total) > 1) warnings.push(`The lines add up to £${((net + vat) / 100).toFixed(2)} but the invoice total says £${(doc_total / 100).toFixed(2)}. Check for missing lines (e.g. on another page).`);
-  if (billed_to && lower.length && !lower.some(n => billed_to.toLowerCase().includes(n.replace(/\s*ltd$/, '')))) warnings.push(`This invoice is addressed to "${billed_to}", not your company. Stock bought in another company's name normally can't go in your company's accounts. Check with Burgoyne Carey or ask the supplier to re-issue it.`);
+  if (billed_to && lower.length && !lower.some(n => billed_to.toLowerCase().includes(n.replace(/\s*ltd$/, '')))) warnings.push(`This invoice is addressed to "${billed_to}", not your company. Stock bought in another company's name normally can't go in your company's accounts. Check with ${ACCOUNTANT} or ask the supplier to re-issue it.`);
   return { supplier, invoice_no, date, due_date, billed_to, lines: items, doc_net, doc_vat, doc_total, warnings };
 }

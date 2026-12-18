@@ -1,4 +1,6 @@
 import 'server-only';
+import { ACCOUNTANT } from '@/lib/brand';
+import { ACADEMY } from './mode';
 import { db } from './db';
 import { addDays, addMonths, monthEnd, monthStart, fmtMonth, fmtDate, today } from './dates';
 import { financialYear, vatStatus, type Settings } from './finance';
@@ -19,35 +21,35 @@ export async function deadlines(s: Settings): Promise<Deadline[]> {
     const first = !!inc && E === firstEnd;
     const longFirst = first && !!inc && addMonths(inc, 12) < E;
     const accountsDue = longFirst && inc ? addMonths(inc, 21) : addMonths(E, 9);
-    out.push({ key: `stockcount-${E}`, title: 'Year-end stock count', date: E, kind: 'internal', who: 'You',
+    if (!ACADEMY) out.push({ key: `stockcount-${E}`, title: 'Year-end stock count', date: E, kind: 'internal', who: 'You',
       detail: 'Count and value all stock on hand (at cost) on the last day of the financial year. Your accountant needs this figure for the accounts.' });
-    out.push({ key: `accounts-${E}`, title: `Annual accounts to Companies House (year to ${fmtDate(E)})`, date: accountsDue, kind: 'ch', who: 'Burgoyne Carey',
+    out.push({ key: `accounts-${E}`, title: `Annual accounts to Companies House (year to ${fmtDate(E)})`, date: accountsDue, kind: 'ch', who: '' + ACCOUNTANT + '',
       detail: `${longFirst ? 'First accounts covering more than 12 months: due 21 months after incorporation. ' : 'Due 9 months after the year end. '} Late filing penalties start at £150 (doubled if late two years running).` });
     out.push({ key: `ctpay-${E}`, title: `Pay Corporation Tax (year to ${fmtDate(E)})`, date: addDays(addMonths(E, 9), 1), kind: 'hmrc', who: 'You (amount from accountant)',
       detail: 'Due 9 months and 1 day after the year end, before the return is filed. HMRC charges interest from the day after.' });
-    out.push({ key: `ct600-${E}`, title: `Company Tax Return CT600 (year to ${fmtDate(E)})`, date: addMonths(E, 12), kind: 'hmrc', who: 'Burgoyne Carey',
+    out.push({ key: `ct600-${E}`, title: `Company Tax Return CT600 (year to ${fmtDate(E)})`, date: addMonths(E, 12), kind: 'hmrc', who: '' + ACCOUNTANT + '',
       detail: 'Due 12 months after the year end, even if no tax is owed. Must be filed with software since the HMRC/Companies House joint service closed on 31 March 2026.' });
   }
 
   if (s.confirmation_date) {
     let review = s.confirmation_date;
     while (addDays(review, 14) < addDays(t, -30)) review = addMonths(review, 12);
-    for (const r of [review, addMonths(review, 12)]) out.push({ key: `confirm-${r}`, title: 'Confirmation statement', date: addDays(r, 14), kind: 'ch', who: 'You or Burgoyne Carey',
+    for (const r of [review, addMonths(review, 12)]) out.push({ key: `confirm-${r}`, title: 'Confirmation statement', date: addDays(r, 14), kind: 'ch', who: 'You or ' + ACCOUNTANT + '',
       detail: `Review date ${r}. File within 14 days of the review date (£50 fee). Directors must have verified their identity with Companies House.` });
   }
 
   for (let i = -1; i <= 1; i++) {
     const m = addMonths(monthStart(t), i);
     out.push({ key: `close-${m.slice(0, 7)}`, title: `Close ${fmtMonth(m)}: month-end statement`, date: addDays(monthEnd(m), 7), kind: 'internal', who: 'You',
-      detail: 'Check every stream, stock invoice, expense and shift for the month is entered with its receipt, then generate the month-end statement in Reports and send it to Burgoyne Carey.' });
+      detail: 'Check every stream, stock invoice, expense and shift for the month is entered with its receipt, then generate the month-end statement in Reports and send it to ' + ACCOUNTANT + '.' });
   }
 
   const v = await vatStatus(t);
   if (!s.vat_registered) {
-    if (v.crossed) out.push({ key: `vat-register-${t.slice(0, 7)}`, title: 'Register for VAT now', date: addDays(monthEnd(t), 30), kind: 'vat', who: 'You / Burgoyne Carey',
+    if (v.crossed) out.push({ key: `vat-register-${t.slice(0, 7)}`, title: 'Register for VAT now', date: addDays(monthEnd(t), 30), kind: 'vat', who: 'You / ' + ACCOUNTANT + '',
       detail: 'Rolling 12-month sales are over £90,000. You must tell HMRC within 30 days of the end of the month you went over. Registration takes effect from the first day of the second month after.' });
     else if (v.projected) out.push({ key: `vat-watch-${v.projected}`, title: 'VAT threshold projected to be reached', date: v.projected, kind: 'vat', who: 'You',
-      detail: `At recent sales rates, your rolling 12-month sales would pass £90,000 around this month. Talk to Burgoyne Carey about VAT before then. Also register within 30 days if you expect sales in the next 30 days alone to exceed £90,000.` });
+      detail: `At recent sales rates, your rolling 12-month sales would pass £90,000 around this month. Talk to ${ACCOUNTANT} about VAT before then. Also register within 30 days if you expect sales in the next 30 days alone to exceed £90,000.` });
   }
 
   const y = Number(t.slice(0, 4));

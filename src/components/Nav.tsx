@@ -3,7 +3,9 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 
-const OWNER = [
+import { ACADEMY } from '@/lib/mode';
+
+const RESELLER = [
   { href: '/', label: 'Dashboard' },
   { href: '/numbers', label: 'The numbers' },
   { href: '/insights', label: 'Profit & insights' },
@@ -22,7 +24,23 @@ const OWNER = [
   { href: '/deadlines', label: 'Deadlines' },
   { href: '/settings', label: 'Settings' },
 ];
-const STAFF = [{ href: '/me', label: 'My shifts & pay' }, { href: '/pick-pack', label: 'Pick & Pack' }];
+const ACADEMY_NAV = [
+  { href: '/', label: 'Dashboard' },
+  { href: '/players', label: 'Players' },
+  { href: '/groups', label: 'Groups' },
+  { href: '/sessions', label: 'Sessions & registers' },
+  { href: '/fees', label: 'Fees' },
+  { href: '/money', label: 'Money in & out' },
+  { href: '/bank', label: 'Bank' },
+  { href: '/expenses', label: 'Expenses' },
+  { href: '/overheads', label: 'Regular costs' },
+  { href: '/team', label: 'Coaches & pay' },
+  { href: '/reports', label: 'Reports & statements' },
+  { href: '/deadlines', label: 'Deadlines' },
+  { href: '/settings', label: 'Settings' },
+];
+const OWNER = ACADEMY ? ACADEMY_NAV : RESELLER;
+const STAFF = ACADEMY ? [{ href: '/me', label: 'My sessions & pay' }] : [{ href: '/me', label: 'My shifts & pay' }, { href: '/pick-pack', label: 'Pick & Pack' }];
 
 export function Nav({ role, name, logout }: { role: string; name: string; logout: () => Promise<void> }) {
   const path = usePathname();

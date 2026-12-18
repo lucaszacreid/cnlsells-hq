@@ -3,7 +3,8 @@ import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { addDays } from '@/lib/dates';
-import { suggest, MISREAD, type Ctx } from '@/lib/bankRules';
+import { suggest, MISREAD, type Ctx, suggestAcademy } from '@/lib/bankRules';
+import { ACADEMY } from '@/lib/mode';
 import type { BankRow } from '@/lib/bankImport';
 
 async function context(): Promise<Ctx> {
@@ -14,7 +15,9 @@ async function context(): Promise<Ctx> {
   const people = await sql`select id, name from people`;
   const overheads = await sql`select id, name, amount_pence from overheads where active`;
   const directors = (await sql`select name from users where role = 'owner'`).map((u: any) => String(u.name));
-  return { suppliers, customers, people, overheads, directors } as any;
+  const players = ACADEMY ? await sql`select p.id, p.first_name, coalesce(p.last_name,'') last_name, coalesce(p.parent_name,'') parent_name,
+    coalesce((select sum(amount_pence - paid_pence) from player_fees f where f.player_id = p.id),0)::bigint owed from players p` : [];
+  return { suppliers, customers, people, overheads, directors, players: players.map((x: any) => ({ ...x, owed: Number(x.owed) })) } as any;
 }
 
 export async function importBank(rows: BankRow[]) {
@@ -23,7 +26,7 @@ export async function importBank(rows: BankRow[]) {
   const ctx = await context();
   let added = 0, skipped = 0;
   for (const r of rows) {
-    const s = suggest(r, ctx);
+    const s = ACADEMY ? suggestAcademy(r, ctx) : suggest(r, ctx);
     const res = await sql`insert into bank_txns (date, description, amount_pence, balance_pence, ext_key, category, note)
       values (${r.date}, ${r.description}, ${r.amount_pence}, ${r.balance_pence}, ${r.ext_key}, ${s.value}, ${s.why}) on conflict (ext_key) do nothing returning id`;
     res.length ? added++ : skipped++;
@@ -131,6 +134,13 @@ async function recordOne(id: number) {
     if (!pe) [pe] = await sql`insert into people (name, role, rate_type, notes) values (${name}, 'Packing / helper', 'shift', 'Added from bank statement') returning id`;
     const [n] = await sql`insert into shifts (person_id, date, hours, pay_pence, paid, paid_date, notes) values (${pe.id}, ${t.date}, 0, ${amt}, true, ${t.date}, 'Paid from bank (no shift logged)') returning id`;
     link_type = 'team'; link_id = n.id;
+  } else if (kind === 'fee') {
+    // a parent paying: clear that player's oldest unpaid fees first
+    const owed = await sql`select id, (amount_pence - paid_pence)::bigint owed from player_fees where player_id = ${Number(ref)} and paid_pence < amount_pence order by date, id`;
+    let left = amt; const parts: string[] = [];
+    for (const f of owed) { if (left <= 0) break; const x = Math.min(left, Number(f.owed)); await sql`update player_fees set paid_pence = paid_pence + ${x}, paid_date = ${t.date}, method = 'Bank' where id = ${f.id}`; parts.push(`${f.id}=${x}`); left -= x; }
+    if (left > 0) { const [n] = await sql`insert into player_fees (player_id, date, description, amount_pence, paid_pence, paid_date, method) values (${Number(ref)}, ${t.date}, 'Payment from bank (no fee was charged)', ${left}, ${left}, ${t.date}, 'Bank') returning id`; parts.push(`new${n.id}=${left}`); }
+    await sql`update bank_txns set note = ${'fees:' + parts.join(',')} where id = ${id}`;
   } else if (kind === 'ignore' || kind === 'transfer') status = 'ignored';
   // tiktok, tax, director, personal, cash, stockpay, refund, other: sorted for the cash picture only (sales come from your stream imports)
   await sql`update bank_txns set status = ${status}, link_type = ${link_type}, link_id = ${link_id} where id = ${id}`;
@@ -160,7 +170,12 @@ async function undoOne(id: number) {
     if (t.link_type === 'wnew') await sql`delete from wholesale_deals where id = ${t.link_id} and notes = 'Added from bank statement'`;
   }
   await sql`delete from invoice_payments where note = ${'From bank statement #' + id}`;
-  await sql`update bank_txns set status = 'new', link_type = '', link_id = null, note = case when note like 'sup:%' then '' else note end where id = ${id}`;
+  if (String(t.note).startsWith('fees:')) for (const part of String(t.note).slice(5).split(',').filter(Boolean)) {
+    const [k, v] = part.split('=');
+    if (k.startsWith('new')) await sql`delete from player_fees where id = ${Number(k.slice(3))}`;
+    else await sql`update player_fees set paid_pence = greatest(0, paid_pence - ${Number(v)}), paid_date = case when paid_pence - ${Number(v)} <= 0 then null else paid_date end where id = ${Number(k)}`;
+  }
+  await sql`update bank_txns set status = 'new', link_type = '', link_id = null, note = case when note like 'sup:%' or note like 'fees:%' then '' else note end where id = ${id}`;
 }
 
 export async function fixMisread() {

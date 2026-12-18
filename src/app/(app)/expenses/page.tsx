@@ -3,6 +3,7 @@ import { requireUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { gbp } from '@/lib/money';
 import { fmtDate, fmtMonth, monthStart, monthEnd, addMonths, today } from '@/lib/dates';
+import { ACADEMY } from '@/lib/mode';
 import { PageHeader, Card, Badge, Empty } from '@/components/ui';
 import { ExpenseForm } from '@/components/ExpenseForm';
 import { createExpense } from './actions';
@@ -22,7 +23,7 @@ export default async function Expenses({ searchParams }: { searchParams: Promise
   const prev = addMonths(from, -1).slice(0, 7), next = addMonths(from, 1).slice(0, 7);
   return (
     <>
-      <PageHeader title="Expenses" sub="Everything the business spends that isn't stock. Snap the receipt as you add it. Your accountant needs it." />
+      <PageHeader title="Expenses" sub={ACADEMY ? "Everything the academy spends: pitches, kit, referees, insurance and the rest. Snap the receipt as you add it. Your accountant needs it." : "Everything the business spends that isn't stock. Snap the receipt as you add it. Your accountant needs it."} />
       <Card title="Add an expense" className="mb-6">
         {added && <p className="mb-4 rounded-lg bg-[#e3f1e8] p-3 text-sm font-semibold text-good">Saved. Add the next one.</p>}
         <ExpenseForm action={createExpense} withFile suppliers={sup} />

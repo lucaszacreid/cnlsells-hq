@@ -8,11 +8,14 @@ import { gbp, pct } from '@/lib/money';
 import { today, fmtDate, monthStart, monthEnd, addDays, daysBetween } from '@/lib/dates';
 import { PageHeader, Card, Stat, Btn, Badge, Grid } from '@/components/ui';
 import { MonthlyChart } from '@/components/Charts';
+import { ACADEMY } from '@/lib/mode';
+import { AcademyDashboard } from './AcademyDashboard';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ p?: string }> }) {
   await requireUser('owner');
+  if (ACADEMY) return <AcademyDashboard />;
   const { p = 'fy' } = await searchParams;
   const s = await getSettings();
   const t = today();

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { ACADEMY } from '@/lib/mode';
 import { PageHeader, Card, Stat, Grid, Empty, Badge } from '@/components/ui';
 import { BankImport, CatSelect, RecordAll } from '@/components/BankBits';
 import { ConfirmDelete } from '@/components/client';
@@ -36,13 +37,21 @@ export default async function Bank({ searchParams }: { searchParams: Promise<{ s
   const people = await sql`select id, name from people order by name`;
   const overheads = await sql`select id, name from overheads where active order by name`;
 
-  const options = [
+  const otherGroup = { group: 'Other', items: [{ value: 'tax', label: SIMPLE.tax }, { value: 'director', label: SIMPLE.director }, { value: 'personal', label: SIMPLE.personal }, { value: 'cash', label: SIMPLE.cash }, { value: 'transfer', label: SIMPLE.transfer }, { value: 'ignore', label: SIMPLE.ignore }] };
+  const kids = ACADEMY ? await sql`select p.id, p.first_name, p.last_name, p.parent_name from players p where p.status <> 'left' or exists (select 1 from player_fees f where f.player_id = p.id and f.paid_pence < f.amount_pence) order by p.first_name, p.last_name` : [];
+  const academyOptions = [
+    { group: 'Fees paid (money in)', items: kids.map((k: any) => ({ value: `fee:${k.id}`, label: `Fees: ${k.first_name} ${k.last_name || ''}${k.parent_name ? ` (${k.parent_name})` : ''}`.replace(/\s+\(/, ' (') })) },
+    { group: 'Regular costs', items: overheads.map((o: any) => ({ value: `oh:${o.id}`, label: o.name })) },
+    { group: 'Coach pay', items: [...people.map((p: any) => ({ value: `team:${p.id}`, label: p.name })), { value: 'teamnew', label: SIMPLE.teamnew }] },
+    { group: 'Expenses', items: EXPENSE_CATEGORIES.map(c => ({ value: `exp:${c}`, label: c })) },
+  ];
+  const options = ACADEMY ? [...academyOptions, otherGroup] : [
     { group: 'Money in', items: [{ value: 'tiktok', label: SIMPLE.tiktok }, { value: 'whatnot', label: SIMPLE.whatnot }, { value: 'wnew', label: SIMPLE.wnew }, ...customers.map((c: any) => ({ value: `cust:${c.id}`, label: `Wholesale: ${c.name}` })), { value: 'refund', label: SIMPLE.refund }, { value: 'other_in', label: SIMPLE.other_in }] },
     { group: 'Stock (paying an invoice)', items: [{ value: 'stockpay', label: SIMPLE.stockpay }, ...suppliers.map((s: any) => ({ value: `stock:${s.id}`, label: `${s.supplier} ${s.invoice_no ? '#' + s.invoice_no : ''} (${fmtDate(s.date)})` }))] },
     { group: 'Regular costs', items: overheads.map((o: any) => ({ value: `oh:${o.id}`, label: o.name })) },
     { group: 'Team pay', items: [...people.map((p: any) => ({ value: `team:${p.id}`, label: p.name })), { value: 'teamnew', label: SIMPLE.teamnew }] },
     { group: 'Expenses', items: EXPENSE_CATEGORIES.map(c => ({ value: `exp:${c}`, label: c })) },
-    { group: 'Other', items: [{ value: 'tax', label: SIMPLE.tax }, { value: 'director', label: SIMPLE.director }, { value: 'personal', label: SIMPLE.personal }, { value: 'cash', label: SIMPLE.cash }, { value: 'transfer', label: SIMPLE.transfer }, { value: 'ignore', label: SIMPLE.ignore }] },
+    otherGroup,
   ];
   const labels = new Map(options.flatMap(g => g.items.map(i => [i.value, i.label] as const)));
   const label = (c: string) => labels.get(c) || (c.startsWith('exp:') ? c.slice(4) : c ? c : 'Not sorted');

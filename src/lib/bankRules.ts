@@ -65,3 +65,15 @@ export function suggest(t: { description: string; amount_pence: number }, c: Ctx
   for (const [re, cat] of EXP_KEYWORDS) if (re.test(d)) return { value: `exp:${cat}`, why: 'from the description' };
   return { value: '', why: '' };
 }
+
+const RESELLER_KINDS = new Set(['tiktok', 'whatnot', 'wnew', 'cust', 'stock', 'stockpay']);
+/** Academy version: a payment mentioning a parent's or player's name is that family's fees; reseller-only suggestions are dropped. */
+export function suggestAcademy(t: { description: string; amount_pence: number }, c: Ctx & { players?: { id: number; first_name: string; last_name: string; parent_name: string; owed: number }[] }) {
+  if (t.amount_pence > 0 && c.players?.length) {
+    const hit = c.players.filter(p => (p.parent_name && mentions(t.description, p.parent_name)) || mentions(t.description, `${p.first_name} ${p.last_name}`.trim()) || (p.last_name && p.last_name.length >= 4 && mentions(t.description, p.last_name)))
+      .sort((a, b) => (b.owed > 0 ? 1 : 0) - (a.owed > 0 ? 1 : 0) || Math.abs(a.owed - t.amount_pence) - Math.abs(b.owed - t.amount_pence))[0];
+    if (hit) return { value: `fee:${hit.id}`, why: `looks like fees for ${hit.first_name}${hit.parent_name ? ` (from ${hit.parent_name})` : ''}` };
+  }
+  const s = suggest(t, c);
+  return RESELLER_KINDS.has(s.value.split(':')[0]) ? { value: '', why: '' } : s;
+}

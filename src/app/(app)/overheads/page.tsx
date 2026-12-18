@@ -4,6 +4,7 @@ import { db } from '@/lib/db';
 import { gbp, pounds } from '@/lib/money';
 import { fmtDate, today, addDays } from '@/lib/dates';
 import { EXPENSE_CATEGORIES } from '@/lib/categories';
+import { ACADEMY } from '@/lib/mode';
 import { PageHeader, Card, Field, Badge, Empty, Stat } from '@/components/ui';
 import { Submit, ConfirmDelete } from '@/components/client';
 import { saveOverhead, deleteOverhead, logOverhead } from './actions';
@@ -20,7 +21,7 @@ export default async function Overheads({ searchParams }: { searchParams: Promis
   const t = today();
   return (
     <>
-      <PageHeader title="Overheads" sub="Regular running costs: software, phone, rent, insurance, accountant. They feed the forecast, and one tap logs a payment as an expense." />
+      <PageHeader title={ACADEMY ? "Regular costs" : "Overheads"} sub={ACADEMY ? "Costs that come round every month or year: pitch block bookings, insurance, league fees, software. One tap logs a payment as an expense." : "Regular running costs: software, phone, rent, insurance, accountant. They feed the forecast, and one tap logs a payment as an expense."} />
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <Stat tone="dark" label="Overheads per month" value={gbp(Math.round(monthlyTotal), { dp: false })} />
         <Stat label="Per year" value={gbp(Math.round(monthlyTotal * 12), { dp: false })} />
