@@ -220,6 +220,7 @@ create table if not exists custom_deadlines (
 try {
   await sql.unsafe(statements);
   console.log('[migrate] Database is up to date.');
+  if (process.env.DEMO_SEED === '1') { const { seedDemo } = await import('./seed-demo.mjs'); await seedDemo(sql); }
 } catch (e) {
   console.error('[migrate] Failed:', e.message);
   process.exit(1);

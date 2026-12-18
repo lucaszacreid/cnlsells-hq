@@ -6,7 +6,7 @@ import bcrypt from 'bcryptjs';
 import { requireUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { getSettings } from '@/lib/finance';
-import { ACADEMY } from '@/lib/mode';
+import { ACADEMY, DEMO } from '@/lib/mode';
 import { PageHeader, Card, Field, Badge } from '@/components/ui';
 import { Submit, ConfirmDelete } from '@/components/client';
 
@@ -44,6 +44,7 @@ async function saveReferral(f: FormData) {
 }
 async function addUser(f: FormData) {
   'use server';
+  if (DEMO) redirect('/settings?err=demo');
   await requireUser('owner');
   const email = String(f.get('email') || '').trim().toLowerCase(), name = String(f.get('name') || '').trim(), pw = String(f.get('password') || '');
   if (!email || !name || pw.length < 8) redirect('/settings?err=user');
@@ -54,6 +55,7 @@ async function addUser(f: FormData) {
 }
 async function removeUser(id: number) {
   'use server';
+  if (DEMO) redirect('/settings?err=demo');
   const me = await requireUser('owner');
   if (id === me.id) return;
   await db()`delete from users where id = ${id}`;
@@ -61,6 +63,7 @@ async function removeUser(id: number) {
 }
 async function changePw(f: FormData) {
   'use server';
+  if (DEMO) redirect('/settings?err=demo');
   const me = await requireUser();
   const pw = String(f.get('password') || '');
   if (pw.length < 8) redirect('/settings?err=pw');

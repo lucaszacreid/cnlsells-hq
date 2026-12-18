@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import bcrypt from 'bcryptjs';
+import { DEMO } from '@/lib/mode';
 import { db } from '@/lib/db';
 import { createSession, getUser, type User } from '@/lib/auth';
 import { Logo } from '@/components/Logo';
@@ -28,8 +29,9 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
         <div className="mb-6 flex items-center gap-4"><Logo size={64} /><div><div className="display text-3xl">HQ</div><div className="text-sm text-taupe">Sign in to continue</div></div></div>
         {e && <p className="mb-4 rounded-lg bg-[#f9e2e0] p-3 text-sm font-semibold text-red">That email and password don't match.</p>}
         <div className="space-y-4">
-          <div><label className="f" htmlFor="email">Email</label><input id="email" name="email" type="email" autoComplete="email" required /></div>
-          <div><label className="f" htmlFor="password">Password</label><input id="password" name="password" type="password" autoComplete="current-password" required /></div>
+          {DEMO && <p className="rounded-lg bg-[#fbefcf] p-3 text-sm text-[#7a5600]"><b>Demo with made-up data.</b> Sign in with the details already filled in and click around everything.</p>}
+          <div><label className="f" htmlFor="email">Email</label><input id="email" name="email" type="email" autoComplete="email" required defaultValue={DEMO ? 'demo@butterflybrands.demo' : undefined} /></div>
+          <div><label className="f" htmlFor="password">Password</label><input id="password" name="password" type="password" autoComplete="current-password" required defaultValue={DEMO ? 'demo1234' : undefined} /></div>
           <Submit className="w-full">Sign in</Submit>
         </div>
       </form>

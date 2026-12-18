@@ -1,3 +1,4 @@
+import { DEMO } from '@/lib/mode';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { requireUser, destroySession } from '@/lib/auth';
@@ -17,7 +18,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </Link>
         <div className="mt-3 lg:mt-0"><Nav role={u.role} name={u.name} logout={logout} /></div>
       </aside></div>
-      <main className="mx-auto w-full max-w-[1280px] px-4 py-6 sm:px-6 lg:px-10 lg:py-10">{children}</main>
+      <div className="min-w-0">{DEMO && <div className="bg-[#fbefcf] px-4 py-2 text-center text-[13px] font-semibold text-[#7a5600]">Demo: every figure here is made up. Click around, add things, try any section.</div>}
+      <main className="mx-auto w-full max-w-[1280px] px-4 py-6 sm:px-6 lg:px-10 lg:py-10">{children}</main></div>
     </div>
   );
 }
