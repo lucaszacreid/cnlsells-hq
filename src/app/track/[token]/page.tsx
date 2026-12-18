@@ -21,6 +21,7 @@ export default async function Track({ params }: { params: Promise<{ token: strin
   if (!d) notFound();
   const s = await getSettings() as any;
   const events = await sql`select at, stage, note from deal_events where deal_id = ${d.id} and public order by at desc, id desc`;
+  const lines = await sql`select description, qty, unit_pence from deal_lines where deal_id = ${d.id} order by id`;
   const stage = d.stage as string, si = stageIndex(stage), dates: Record<string, string> = d.stage_dates || {};
   const net = Number(d.total_pence) - Number(d.credit_used_pence), paid = Number(d.paid), owed = Math.max(0, net - paid);
   return (
@@ -48,6 +49,21 @@ export default async function Track({ params }: { params: Promise<{ token: strin
             <div><div className="text-taupe">Balance</div><div className={`font-extrabold ${owed ? 'text-red' : 'text-good'}`}>{gbp(owed)}</div></div>
           </div>
         </section>
+        {lines.length > 0 && <section className="mt-4 rounded-3xl bg-white p-6 shadow-sm">
+          <h2 className="font-extrabold">Invoice {d.invoice_no}</h2>
+          <div className="text-[13px] text-taupe">Dated {fmtDate(d.date)}{d.due_date ? ` · due ${fmtDate(d.due_date)}` : ''}</div>
+          <table className="t mt-3"><thead><tr><th>Item</th><th className="r">Qty</th><th className="r">Each</th><th className="r">Amount</th></tr></thead><tbody>
+            {lines.map((l: any, i: number) => <tr key={i}><td>{l.description}</td><td className="r">{l.qty}</td><td className="r">{gbp(l.unit_pence)}</td><td className="r">{gbp(Number(l.qty) * Number(l.unit_pence))}</td></tr>)}
+            {Number(d.credit_used_pence) > 0 && <tr><td>Credit applied</td><td></td><td></td><td className="r">-{gbp(d.credit_used_pence)}</td></tr>}
+            <tr className="font-extrabold"><td>Total</td><td className="r">{d.units}</td><td></td><td className="r">{gbp(net)}</td></tr>
+          </tbody></table>
+          {!s.vat_registered && <p className="mt-2 text-[13px] text-taupe">{s.legal_name} is not registered for VAT. No VAT has been charged.</p>}
+        </section>}
+        {owed > 0 && stage !== 'cancelled' && s.pay_account_no && <section className="mt-4 rounded-3xl bg-white p-6 shadow-sm">
+          <h2 className="font-extrabold">How to pay</h2>
+          <p className="mt-1 text-[15px]">Bank transfer of <b>{gbp(owed)}</b> to <b>{s.pay_account_name || s.legal_name}</b> · Sort code <b>{s.pay_sort_code}</b> · Account <b>{s.pay_account_no}</b> · Reference <b>{d.invoice_no}</b></p>
+          <p className="mt-1 text-[13px] text-taupe">Payment is due in full before goods are dispatched or collected.</p>
+        </section>}
         {events.some((e: any) => e.note) && <section className="mt-4 rounded-3xl bg-white p-6 shadow-sm">
           <h2 className="font-extrabold">Updates</h2>
           <ul className="mt-2 divide-y divide-line">{events.filter((e: any) => e.note).map((e: any, i: number) => (

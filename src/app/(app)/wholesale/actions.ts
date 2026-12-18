@@ -244,3 +244,34 @@ export async function deleteDealLine(lid: number, id: number) {
   await syncLines(id);
   revalidatePath('/', 'layout');
 }
+
+// Quick invoice: customer + line items in one form. Creates the deal, its lines and a buyer link, then opens the invoice.
+export async function createInvoice(f: FormData) {
+  await requireUser('owner');
+  const sql = db();
+  const g = (k: string) => String(f.get(k) || '').trim();
+  let customerId = Number(f.get('customer_id')) || 0;
+  if (!customerId && g('new_name')) {
+    const [c] = await sql`insert into customers (name, business, address, email, phone) values (${g('new_name')}, ${g('new_business')}, ${g('new_address')}, ${g('new_email')}, ${g('new_phone')}) returning id`;
+    customerId = c.id;
+  }
+  if (!customerId) redirect('/wholesale/invoice/new?err=customer');
+  const lines: { description: string; qty: number; unit: number }[] = [];
+  for (let i = 0; i < 30; i++) {
+    const desc = g(`desc_${i}`), qty = Math.round(Number(f.get(`qty_${i}`)) || 0);
+    if (desc && qty > 0) lines.push({ description: desc, qty, unit: toPence(f.get(`unit_${i}`)) });
+  }
+  if (!lines.length) redirect('/wholesale/invoice/new?err=lines');
+  const date = g('date') || today();
+  const units = lines.reduce((a, l) => a + l.qty, 0), total = lines.reduce((a, l) => a + l.qty * l.unit, 0);
+  const description = lines.length === 1 ? lines[0].description : `${lines[0].description} + ${lines.length - 1} more`;
+  const token = randomBytes(9).toString('base64url');
+  const [deal] = await sql`insert into wholesale_deals ${sql({ customer_id: customerId, date, invoice_no: g('invoice_no'), description, units, total_pence: total,
+    due_date: g('due_date') || null, notes: g('notes'), status: 'agreed', stage: 'agreed', deal_type: f.get('deal_type') === 'broker' ? 'broker' : 'stock',
+    supplier: g('supplier'), stage_dates: sql.json({ agreed: date }) as any, track_token: token })} returning id`;
+  if (!g('invoice_no')) await sql`update wholesale_deals set invoice_no = ${'BB-' + date.slice(0, 4) + '-' + String(deal.id).padStart(4, '0')} where id = ${deal.id}`;
+  for (const l of lines) await sql`insert into deal_lines (deal_id, description, qty, unit_pence) values (${deal.id}, ${l.description}, ${l.qty}, ${l.unit})`;
+  if (g('supplier')) await sql`insert into suppliers (name) values (${g('supplier')}) on conflict (name) do nothing`;
+  revalidatePath('/', 'layout');
+  redirect(`/wholesale/${deal.id}/invoice?new=1`);
+}

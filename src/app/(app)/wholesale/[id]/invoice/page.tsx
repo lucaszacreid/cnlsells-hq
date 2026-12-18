@@ -9,8 +9,11 @@ import { PrintButton } from '@/components/PrintButton';
 import { Logo } from '@/components/Logo';
 import { Terms } from '@/components/Terms';
 import { termsText } from '@/lib/terms';
+import { SITE } from '@/lib/brand';
+import { CopyLink } from '@/components/client';
+import { randomBytes } from 'crypto';
 
-export default async function Invoice({ params }: { params: Promise<{ id: string }> }) {
+export default async function Invoice({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ new?: string }> }) {
   await requireUser('owner');
   const id = Number((await params).id);
   const [d] = await deals(`d.id = ${id}`);
@@ -25,9 +28,15 @@ export default async function Invoice({ params }: { params: Promise<{ id: string
   const dd: any = d;
   const supplied = dd.stage_dates?.delivered || dd.delivered_date || null;
   const terms = termsText(s as any);
+  const isNew = (await searchParams).new;
+  let token: string = dd.track_token;
+  if (!token) { token = randomBytes(9).toString('base64url'); await db()`update wholesale_deals set track_token = ${token} where id = ${id} and track_token is null`; }
+  const link = `${SITE}/track/${token}`;
+  const mail = `mailto:${encodeURIComponent(c.email || '')}?subject=${encodeURIComponent(`Invoice ${d.invoice_no} from ${s.legal_name}`)}&body=${encodeURIComponent(`Hi ${String(c.name || '').split(' ')[0] || 'there'},\n\nPlease find invoice ${d.invoice_no} for ${gbp(d.owed > 0 ? d.owed : d.net)} attached.\n\nYou can also view your order, payment details and our Conditions of Sale here:\n${link}\n\nPayment is due in full before the goods are dispatched or collected. Please use ${d.invoice_no} as your payment reference.\n\nThanks,\n${s.legal_name}`)}`;
   return (
     <div className="mx-auto max-w-3xl">
-      <div className="no-print mb-6 flex flex-wrap gap-2"><Btn href={`/wholesale/${id}`} variant="light">‹ Back to deal</Btn><span className="flex-1" /><PrintButton label="Print / save PDF" /></div>
+      {isNew && <p className="no-print mb-4 rounded-lg bg-good/10 p-3 text-sm font-semibold text-good">Invoice created. Save it as a PDF, then email it, or just send the customer link.</p>}
+      <div className="no-print mb-6 flex flex-wrap items-center gap-2"><Btn href={`/wholesale/${id}`} variant="light">‹ Back to deal</Btn><span className="flex-1" /><CopyLink url={link} label="Copy customer link" /><a href={mail} className="rounded-lg border border-line bg-white px-4 py-2 text-sm font-bold">Email to customer</a><PrintButton label="Print / save PDF" /></div>
       <article className="print-card rounded-2xl border border-line bg-white p-8 sm:p-12">
         <header className="flex flex-wrap items-start justify-between gap-6">
           <div className="flex items-center gap-4"><Logo size={72} /><div><div className="text-xl font-extrabold">{s.legal_name}</div><div className="text-sm text-ink2">{s.address}</div>{(s as any).invoice_email && <div className="text-sm text-ink2">{(s as any).invoice_email}</div>}{(s as any).tiktok_account && <div className="text-sm text-ink2">TikTok Shop: {(s as any).tiktok_account}</div>}</div></div>

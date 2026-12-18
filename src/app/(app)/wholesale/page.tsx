@@ -26,7 +26,7 @@ export default async function Wholesale({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHeader title="Wholesale" sub="Stock you sell on directly, outside the auctions: who bought it, what they owe, the stock it came from, and the profit."
-        actions={<><Btn href="/customers" variant="light">Customers</Btn><Btn href="/wholesale/new">+ New deal</Btn></>} />
+        actions={<><Btn href="/customers" variant="light">Customers</Btn><Btn href="/wholesale/new" variant="light">+ New deal</Btn><Btn href="/wholesale/invoice/new">+ New invoice</Btn></>} />
       <Grid>
         <Stat tone="dark" label="Wholesale sales this year" value={gbp(sales, { dp: false })} sub={`${fyDeals.length} deals`} />
         <Stat label="Profit this year" value={gbp(profit, { dp: false })} sub={`${pct(profit, sales)} margin`} tone={profit < 0 ? 'bad' : undefined} />
