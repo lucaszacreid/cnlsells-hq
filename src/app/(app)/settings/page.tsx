@@ -1,4 +1,5 @@
 import { BRAND } from '@/lib/brand';
+import { DEFAULT_TERMS } from '@/lib/terms';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import bcrypt from 'bcryptjs';
@@ -21,6 +22,14 @@ async function saveBusiness(f: FormData) {
     year_end_month = ${Number(g('year_end_month')) || 3}, year_end_day = ${Number(g('year_end_day')) || 31}, vat_registered = ${g('vat') === 'yes'},
     tiktok_account = ${g('tiktok_account')}, pay_account_name = ${g('pay_account_name')}, pay_sort_code = ${g('pay_sort_code')}, pay_account_no = ${g('pay_account_no')},
     invoice_email = ${g('invoice_email')}, invoice_terms_days = ${Number(g('invoice_terms_days')) || 14} where id = 1`;
+  revalidatePath('/', 'layout');
+  redirect('/settings?saved=1');
+}
+async function saveTerms(f: FormData) {
+  'use server';
+  await requireUser('owner');
+  const t = String(f.get('reset') ? '' : f.get('sale_terms') || '').trim();
+  await db()`update settings set sale_terms = ${t === DEFAULT_TERMS.trim() ? '' : t} where id = 1`;
   revalidatePath('/', 'layout');
   redirect('/settings?saved=1');
 }
@@ -91,6 +100,12 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             <Field label="Sort code"><input name="pay_sort_code" inputMode="numeric" defaultValue={(s as any).pay_sort_code ?? ''} /></Field>
             <Field label="Account number"><input name="pay_account_no" inputMode="numeric" defaultValue={(s as any).pay_account_no ?? ''} /></Field>
             <div className="flex items-end"><Submit className="w-full">Save details</Submit></div>
+          </form>
+          <form action={saveTerms} className="mt-6 border-t border-line pt-4">
+            <div className="text-[14px] font-bold">Conditions of Sale</div>
+            <p className="mb-2 text-[13px] text-taupe">Printed on page 2 of every wholesale invoice and shown on the buyer's tracker link. A line starting "1.", "2." etc. is a heading. {'{company}'} becomes your registered name.</p>
+            <textarea name="sale_terms" rows={14} className="w-full font-mono text-[12px]" defaultValue={(s as any).sale_terms?.trim() || DEFAULT_TERMS} />
+            <div className="mt-2 flex flex-wrap gap-2"><Submit variant="light">Save conditions</Submit>{(s as any).sale_terms?.trim() && <button name="reset" value="1" className="rounded-lg px-3 py-2 text-[13px] font-bold underline">Reset to the standard wording</button>}</div>
           </form>
           <p className="mt-4 text-[13px] text-taupe">Your incorporation date, accounting reference date (year end) and confirmation statement date are on the Companies House register. Search "{BRAND.name}" at find-and-update.company-information.service.gov.uk.</p>
         </Card>

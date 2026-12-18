@@ -223,3 +223,24 @@ export async function shareTracker(id: number) {
   await db()`update wholesale_deals set track_token = coalesce(track_token, ${randomBytes(9).toString('base64url')}) where id = ${id}`;
   revalidatePath(`/wholesale/${id}`);
 }
+
+async function syncLines(id: number) {
+  const sql = db();
+  const [t] = await sql`select count(*)::int n, coalesce(sum(qty),0)::int units, coalesce(sum(qty * unit_pence),0)::bigint total from deal_lines where deal_id = ${id}`;
+  if (t.n > 0) await sql`update wholesale_deals set units = ${t.units}, total_pence = ${Number(t.total)} where id = ${id}`;
+}
+export async function addDealLine(id: number, f: FormData) {
+  await requireUser('owner');
+  const description = String(f.get('description') || '').trim();
+  const qty = Math.round(Number(f.get('qty')) || 0);
+  const unit = toPence(f.get('unit'));
+  if (description && qty > 0) await db()`insert into deal_lines (deal_id, description, qty, unit_pence) values (${id}, ${description}, ${qty}, ${unit})`;
+  await syncLines(id);
+  revalidatePath('/', 'layout');
+}
+export async function deleteDealLine(lid: number, id: number) {
+  await requireUser('owner');
+  await db()`delete from deal_lines where id = ${lid} and deal_id = ${id}`;
+  await syncLines(id);
+  revalidatePath('/', 'layout');
+}

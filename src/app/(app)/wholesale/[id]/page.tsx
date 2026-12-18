@@ -12,7 +12,7 @@ import { Files } from '@/components/Files';
 import { DealEditForm } from '@/components/DealForm';
 import { payBadge } from '@/components/WholesaleBits';
 import { setDealType, updateDeal, deleteDeal, setDealStatus, addDealPayment, deleteDealPayment, addDealStock, removeDealStock, applyCredit, rewardReferrer,
-  setStage, addDealNote, deleteDealEvent, saveSourcing, addDealCost, markCostPaid, deleteDealCost, shareTracker } from '../actions';
+  setStage, addDealNote, deleteDealEvent, saveSourcing, addDealCost, markCostPaid, deleteDealCost, shareTracker, addDealLine, deleteDealLine } from '../actions';
 import { STAGES, stageIndex, stageLabel, nextStage } from '@/lib/dealStages';
 import { CopyLink } from '@/components/client';
 
@@ -32,6 +32,7 @@ export default async function DealPage({ params, searchParams }: { params: Promi
   const myCredit = bal.get(d.customer_id) ?? 0;
   const earned = credits.filter((c: any) => c.kind === 'earned');
   const costs = await sql`select * from deal_costs where deal_id = ${id} order by id`;
+  const lines = await sql`select * from deal_lines where deal_id = ${id} order by id`;
   const events = await sql`select * from deal_events where deal_id = ${id} order by at desc, id desc`;
   const suppliers = (await sql`select name from suppliers order by name`).map((r: any) => r.name as string);
   const dd: any = d;
@@ -129,6 +130,19 @@ export default async function DealPage({ params, searchParams }: { params: Promi
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="space-y-6">
+          <Card title="Invoice lines" actions={<Btn href={`/wholesale/${id}/invoice`} variant="light">View invoice</Btn>}>
+            <p className="mb-3 text-sm text-ink2">List each product the buyer is getting, like your supplier's invoice does. Once you add lines, the deal's units and price are worked out from them.{!lines.length && <> Until then the invoice shows one line: {d.description || 'Stock'}.</>}</p>
+            {lines.length > 0 && <table className="t mb-3"><thead><tr><th>Item</th><th className="r">Qty</th><th className="r">Unit</th><th className="r">Amount</th><th></th></tr></thead><tbody>
+              {lines.map((l: any) => <tr key={l.id}><td>{l.description}</td><td className="r">{l.qty}</td><td className="r">{gbp(l.unit_pence)}</td><td className="r">{gbp(Number(l.qty) * Number(l.unit_pence))}</td><td className="r"><ConfirmDelete label="×" message="Remove this line?" action={deleteDealLine.bind(null, l.id, id)} /></td></tr>)}
+              <tr className="font-extrabold"><td>Total</td><td className="r">{lines.reduce((a: number, l: any) => a + Number(l.qty), 0)}</td><td></td><td className="r">{gbp(lines.reduce((a: number, l: any) => a + Number(l.qty) * Number(l.unit_pence), 0))}</td><td></td></tr>
+            </tbody></table>}
+            <form action={addDealLine.bind(null, id)} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_90px_110px_auto] sm:items-end">
+              <Field label="Item"><input name="description" placeholder="e.g. Men's short sleeve polo shirts, mixed sizes" required /></Field>
+              <Field label="Qty"><input name="qty" inputMode="numeric" required /></Field>
+              <Field label="£ each"><input name="unit" inputMode="decimal" required /></Field>
+              <Submit variant="light">Add line</Submit>
+            </form>
+          </Card>
           <Card title="Deal details"><DealEditForm action={updateDeal.bind(null, id)} d={d} /></Card>
           <Card title={(d as any).deal_type === 'broker' ? 'Pre-order stock brokered' : 'Stock it came from'} actions={<form action={setDealType.bind(null, id, (d as any).deal_type === 'broker' ? 'stock' : 'broker')}><button className="text-[13px] font-bold underline">{(d as any).deal_type === 'broker' ? 'Not brokered' : 'Mark as brokered'}</button></form>}>
             <p className="mb-3 text-sm text-ink2">Link the batches you sold from. Their units come off your stock and their cost becomes this deal's stock cost{d.cost_pence != null && ' (the stock cost typed in the details overrides this)'}.</p>

@@ -187,6 +187,11 @@ create table if not exists bank_txns (
   link_type text default '', link_id int, note text default '', created_at timestamptz default now());
 create index if not exists bank_txns_date on bank_txns(date);
 
+create table if not exists deal_lines (
+  id serial primary key, deal_id int not null references wholesale_deals(id) on delete cascade,
+  description text not null default '', qty int not null default 0, unit_pence bigint not null default 0, created_at timestamptz default now());
+alter table settings add column if not exists sale_terms text default '';
+
 create table if not exists deadlines_done (key text primary key, done_at timestamptz default now());
 create table if not exists custom_deadlines (
   id serial primary key, title text not null, date date not null, notes text default '', done boolean default false);
