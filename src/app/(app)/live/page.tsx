@@ -53,8 +53,8 @@ export default async function Live({ searchParams }: { searchParams: Promise<{ t
             </div>
           : configured && link ? <div className="space-y-3 text-[14px]"><p>Your app keys are in. Connect the shop to start getting sales live.</p><a href={link} className="inline-block rounded-lg bg-ink px-4 py-2 font-bold text-white">Connect TikTok Shop</a></div>
           : <ol className="list-decimal space-y-2 pl-5 text-[14px]">
-              <li>Sign up at <b>partner.tiktokshop.com</b> as an <b>App developer</b> (UK), with your business details.</li>
-              <li>Create an app for your own shop. Scopes: <b>Order information</b> and <b>Shop authorised information</b>.</li>
+              <li>Sign up at <b>partner.tiktokshop.com</b> and choose <b>Seller in-house developer</b>, verifying with your TikTok Shop admin email.</li>
+              <li>App &amp; Service → Create app &amp; service → <b>Custom app</b>. Permissions: <b>Order information</b> and <b>Shop authorised information</b>.</li>
               <li>Redirect URL: <code className="break-all">{SITE}/api/tiktok/callback</code></li>
               <li>Webhook URL: <code className="break-all">{SITE}/api/tiktok/webhook</code>, event <b>Order status change</b>.</li>
               <li>Send me the App key, App secret and Service ID and I'll add them. Then a Connect button appears here.</li>
