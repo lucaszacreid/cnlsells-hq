@@ -212,6 +212,20 @@ create table if not exists player_fees (
   paid_pence bigint default 0, paid_date date, method text default '', created_at timestamptz default now());
 create unique index if not exists player_fees_period on player_fees (player_id, period) where period is not null;
 
+create table if not exists tiktok_auth (
+  id int primary key default 1, shop_id text default '', shop_name text default '', shop_cipher text default '', seller_name text default '',
+  access_token text default '', access_expires timestamptz, refresh_token text default '', refresh_expires timestamptz,
+  last_sync timestamptz, last_error text default '', updated_at timestamptz default now());
+create table if not exists live_sessions (
+  id serial primary key, started_at timestamptz not null default now(), ended_at timestamptz, title text default '',
+  cpu_pence int default 0, fee_pct numeric default 5.1, break_even_pence int default 0, stream_id int, practice boolean default false);
+create table if not exists live_orders (
+  order_id text primary key, session_id int references live_sessions(id) on delete set null, created_at timestamptz not null,
+  status text default '', buyer text default '', items int default 1, title text default '',
+  subtotal_pence int default 0, shipping_pence int default 0, seller_discount_pence int default 0, total_pence int default 0,
+  practice boolean default false, updated_at timestamptz default now());
+create index if not exists live_orders_session on live_orders (session_id, created_at);
+
 create table if not exists deadlines_done (key text primary key, done_at timestamptz default now());
 create table if not exists custom_deadlines (
   id serial primary key, title text not null, date date not null, notes text default '', done boolean default false);

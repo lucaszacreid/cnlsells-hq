@@ -1,0 +1,72 @@
+import Link from 'next/link';
+import { requireUser } from '@/lib/auth';
+import { db } from '@/lib/db';
+import { getSettings } from '@/lib/finance';
+import { currentSession, sessionStats, blendedCpu } from '@/lib/live';
+import { tiktokConfigured, connectUrl, getAuth } from '@/lib/tiktokShop';
+import { SITE } from '@/lib/brand';
+import { gbp } from '@/lib/money';
+import { fmtDate } from '@/lib/dates';
+import { PageHeader, Card, Field, Badge } from '@/components/ui';
+import { Submit, ConfirmDelete } from '@/components/client';
+import { LiveBoard } from '@/components/LiveBoard';
+import { startSession, discardSession } from '@/lib/liveActions';
+
+export const dynamic = 'force-dynamic';
+
+export default async function Live({ searchParams }: { searchParams: Promise<{ tt?: string; m?: string; ended?: string }> }) {
+  await requireUser('owner');
+  const sp = await searchParams;
+  const s = await currentSession();
+  if (s) return (<><PageHeader title="Live profit" sub="Every sale as it lands, with what you actually keep." /><LiveBoard initial={await sessionStats(s)} /></>);
+
+  const [st, cpu, auth, past] = await Promise.all([getSettings(), blendedCpu(), getAuth().catch(() => null),
+    db()`select ls.*, (select count(*) from live_orders lo where lo.session_id = ls.id)::int orders, (select coalesce(sum(subtotal_pence),0) from live_orders lo where lo.session_id = ls.id)::bigint gross from live_sessions ls order by started_at desc limit 8`]);
+  const configured = tiktokConfigured(), connected = !!auth?.access_token, link = connectUrl();
+  const fee = Number((st as any).fee_pct) || 5.1;
+  return (
+    <>
+      <PageHeader title="Live profit" sub="Open this while you're live. Each TikTok sale shows up within seconds with its fees, stock cost and profit, and your running profit, margin and profit per hour." />
+      {sp.tt === 'connected' && <p className="mb-4 rounded-lg bg-[#e3f1e8] p-3 text-sm font-semibold text-good">TikTok Shop connected{auth?.shop_name ? `: ${auth.shop_name}` : ''}.</p>}
+      {sp.tt === 'error' && <p className="mb-4 rounded-lg bg-[#f9e2e0] p-3 text-sm font-semibold text-red">Couldn't connect: {sp.m}</p>}
+      {sp.ended && <p className="mb-4 rounded-lg bg-[#e3f1e8] p-3 text-sm font-semibold text-good">Live ended.</p>}
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <Card title="Start a live">
+          <form action={startSession} className="grid gap-4 sm:grid-cols-3">
+            <Field label="Name" className="sm:col-span-3"><input name="title" placeholder="e.g. Sunday hoodie drop" /></Field>
+            <Field label="Stock cost per item £"><input name="cpu" inputMode="decimal" defaultValue={(cpu / 100).toFixed(2)} /></Field>
+            <Field label="TikTok fees %"><input name="fee" inputMode="decimal" defaultValue={fee} /></Field>
+            <div className="flex items-end"><span className="text-[13px] text-ink2">Break-even per item: <b>{gbp(Math.ceil(cpu / (1 - fee / 100)))}</b></span></div>
+            <div className="flex flex-wrap gap-2 sm:col-span-3">
+              <Submit>{connected ? 'Go live' : 'Go live (connect TikTok first)'}</Submit>
+              <button name="practice" value="1" className="rounded-lg border border-line px-4 py-2 text-sm font-bold">Practice run with pretend sales</button>
+            </div>
+            <p className="text-[13px] text-ink2 sm:col-span-3">Stock cost starts at your blended cost per item from your stock invoices. Change it for a batch that cost more or less, e.g. £9.00 for the Tommy polos.</p>
+          </form>
+        </Card>
+        <Card title="TikTok Shop connection" actions={connected ? <Badge tone="good">connected</Badge> : <Badge tone="warn">not connected</Badge>}>
+          {connected ? <div className="space-y-1 text-[14px]">
+              <div><b>{auth.shop_name || auth.seller_name || 'Your shop'}</b></div>
+              <div className="text-ink2">Last check {auth.last_sync ? new Date(auth.last_sync).toLocaleString('en-GB') : 'not yet'}</div>
+              {auth.last_error && <div className="text-red">{auth.last_error}</div>}
+              {link && <a href={link} className="mt-2 inline-block text-[13px] font-bold underline">Reconnect</a>}
+            </div>
+          : configured && link ? <div className="space-y-3 text-[14px]"><p>Your app keys are in. Connect the shop to start getting sales live.</p><a href={link} className="inline-block rounded-lg bg-ink px-4 py-2 font-bold text-white">Connect TikTok Shop</a></div>
+          : <ol className="list-decimal space-y-2 pl-5 text-[14px]">
+              <li>Sign up at <b>partner.tiktokshop.com</b> as an <b>App developer</b> (UK), with your business details.</li>
+              <li>Create an app for your own shop. Scopes: <b>Order information</b> and <b>Shop authorised information</b>.</li>
+              <li>Redirect URL: <code className="break-all">{SITE}/api/tiktok/callback</code></li>
+              <li>Webhook URL: <code className="break-all">{SITE}/api/tiktok/webhook</code>, event <b>Order status change</b>.</li>
+              <li>Send me the App key, App secret and Service ID and I'll add them. Then a Connect button appears here.</li>
+            </ol>}
+        </Card>
+      </div>
+      {past.length > 0 && <div className="mt-6"><Card title="Recent lives">
+        <table className="t"><thead><tr><th>Started</th><th>Name</th><th className="r">Orders</th><th className="r">Sales</th><th></th></tr></thead><tbody>
+          {past.map((p: any) => <tr key={p.id}><td>{fmtDate(new Date(p.started_at).toISOString().slice(0, 10))}</td><td>{p.title} {p.practice && <Badge>practice</Badge>}</td><td className="r">{p.orders}</td><td className="r">{gbp(Number(p.gross))}</td>
+            <td className="r">{p.stream_id ? <Link href={`/sales/${p.stream_id}`} className="font-bold underline">in Sales</Link> : <ConfirmDelete label="×" message="Remove this live?" action={discardSession.bind(null, p.id)} />}</td></tr>)}
+        </tbody></table>
+      </Card></div>}
+    </>
+  );
+}

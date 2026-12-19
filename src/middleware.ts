@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-const PUBLIC = ['/login', '/setup', '/packing', '/track/'];
+const PUBLIC = ['/login', '/setup', '/packing', '/track/', '/api/tiktok/webhook'];
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   if (PUBLIC.some(p => pathname.startsWith(p))) return NextResponse.next();

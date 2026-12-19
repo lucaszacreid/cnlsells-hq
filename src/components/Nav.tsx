@@ -7,6 +7,7 @@ import { ACADEMY } from '@/lib/mode';
 
 const RESELLER = [
   { href: '/', label: 'Dashboard' },
+  { href: '/live', label: 'Live profit' },
   { href: '/numbers', label: 'The numbers' },
   { href: '/insights', label: 'Profit & insights' },
   { href: '/pick-pack', label: 'Pick & Pack' },
