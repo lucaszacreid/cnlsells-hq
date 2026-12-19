@@ -6,7 +6,8 @@ import { db } from './db';
 const KEY = process.env.TIKTOK_APP_KEY || '', SECRET = process.env.TIKTOK_APP_SECRET || '', SERVICE = process.env.TIKTOK_SERVICE_ID || '';
 const API = 'https://open-api.tiktokglobalshop.com', AUTH = 'https://auth.tiktok-shops.com';
 export const tiktokConfigured = () => !!(KEY && SECRET);
-export const connectUrl = () => SERVICE ? `https://services.tiktokshop.com/open/authorize?service_id=${encodeURIComponent(SERVICE)}` : '';
+// Prefer the exact authorisation link Partner Center shows for the app; fall back to building it from the service ID.
+export const connectUrl = () => process.env.TIKTOK_AUTH_URL || (SERVICE ? `https://services.tiktokshop.com/open/authorize?service_id=${encodeURIComponent(SERVICE)}` : '');
 
 /** Request signature: HMAC-SHA256(secret, secret + path + sorted params (minus sign/access_token) + body + secret). */
 function sign(path: string, params: Record<string, string>, body: string) {
