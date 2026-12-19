@@ -230,6 +230,8 @@ create table if not exists live_events (
   id serial primary key, session_id int not null references live_sessions(id) on delete cascade, at timestamptz not null default now(),
   kind text not null, note text default '');
 alter table streams add column if not exists giveaways int default 0;
+alter table live_orders add column if not exists is_live boolean default false;
+alter table live_sessions add column if not exists auto boolean default false;
 alter table streams add column if not exists bundles int default 0;
 alter table streams add column if not exists giveaway_lift numeric;
 

@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { simulateSale, endSession, logEvent } from '@/lib/liveActions';
+import { PopOut } from './PopOut';
 
 const gbp = (p: number, dp = true) => (p < 0 ? '−' : '') + '£' + (Math.abs(p) / 100).toLocaleString('en-GB', { minimumFractionDigits: dp ? 2 : 0, maximumFractionDigits: dp ? 2 : 0 });
 const time = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -40,6 +41,7 @@ export function LiveBoard({ initial }: { initial: any }) {
           <form action={simulateSale}><button className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-bold">+ Pretend sale</button></form>
           <button type="button" onClick={() => setAuto(a => !a)} className={`rounded-lg px-3 py-2 text-sm font-bold ${auto ? 'bg-ink text-white' : 'border border-line bg-white'}`}>{auto ? 'Stop auto sales' : 'Auto sales'}</button>
         </>}
+        <PopOut />
         <form action={endSession} onSubmit={e => { if (!confirm(practice ? 'End the practice run?' : 'End this live and save it to Sales?')) e.preventDefault(); }}>
           <button className="rounded-lg bg-ink px-4 py-2 text-sm font-bold text-white">End live</button>
         </form>

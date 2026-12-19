@@ -65,3 +65,52 @@ export async function sessionStats(s: any) {
     feed: rows.slice(0, 40),
   };
 }
+
+import { giveawayLift } from './engagement';
+
+/** Closes a session and, if it had sales, saves it into Sales as a stream. Returns the new stream id, if any. */
+export async function finishSession(id: number, endAt?: Date) {
+  const [s] = await db()`select * from live_sessions where id = ${id}`;
+  if (!s || s.ended_at) return null;
+  await db()`update live_sessions set ended_at = ${endAt ?? new Date()} where id = ${id}`;
+  const [done] = await db()`select * from live_sessions where id = ${id}`;
+  const st = await sessionStats(done);
+  if (s.practice || st.totals.orders === 0) return null;
+  const local = new Date(new Date(s.started_at).toLocaleString('en-US', { timeZone: 'Europe/London' }));
+  const p2 = (n: number) => String(n).padStart(2, '0');
+  const date = `${local.getFullYear()}-${p2(local.getMonth() + 1)}-${p2(local.getDate())}`;
+  const [r] = await db()`insert into streams (date, title, platform, source, items_sold, orders, gross_pence, fees_pence, cogs_pence, start_at, duration_mins, notes)
+    values (${date}, ${s.title}, 'tiktok', 'live', ${st.totals.items}, ${st.totals.orders}, ${st.totals.gross}, ${st.totals.fees}, ${st.totals.cost},
+      ${date + ' ' + p2(local.getHours()) + ':' + p2(local.getMinutes())}, ${st.totals.minutes},
+      ${'Saved from the live profit screen' + (s.auto ? ' (started and ended automatically)' : '') + '. Fees are estimated at ' + s.fee_pct + '%: replace them with the settlement figures when they arrive.'}) returning id`;
+  const [ev] = await db()`select count(*) filter (where kind = 'giveaway')::int g, count(*) filter (where kind = 'bundle')::int b from live_events where session_id = ${id}`;
+  await db()`update streams set giveaways = ${ev.g}, bundles = ${ev.b}, giveaway_lift = ${await giveawayLift(id)} where id = ${r.id}`;
+  await db()`update live_sessions set stream_id = ${r.id} where id = ${id}`;
+  return r.id as number;
+}
+
+const QUIET_MIN = 20;
+/** Ends a real session after 20 minutes without an order (60 if it never had one). Safe to call often. */
+export async function autoEnd() {
+  const s = await currentSession();
+  if (!s || s.practice) return;
+  const [last] = await db()`select max(created_at) t from live_orders where session_id = ${s.id}`;
+  const lastAt = last?.t ? new Date(last.t) : null;
+  const idle = (Date.now() - (lastAt ?? new Date(s.started_at)).getTime()) / 60e3;
+  if ((lastAt && idle >= QUIET_MIN) || (!lastAt && idle >= 60)) await finishSession(s.id, lastAt ? new Date(lastAt.getTime() + 5 * 60e3) : undefined);
+}
+
+/** Starts a session by itself when an order comes from a LIVE room (or a burst of 5 orders in 10 minutes) and none is open. */
+export async function autoStart(orderAt: Date, isLive: boolean) {
+  if (Date.now() - orderAt.getTime() > 30 * 60e3) return; // only react to fresh orders
+  await autoEnd();
+  if (await currentSession()) return;
+  const [burst] = await db()`select count(*)::int n, min(created_at) first from live_orders where session_id is null and created_at >= ${new Date(orderAt.getTime() - 10 * 60e3)}`;
+  if (!isLive && burst.n < 5) return;
+  const [st] = await db()`select fee_pct from settings where id = 1`;
+  const cpu = await blendedCpu();
+  const start = new Date(Math.min(orderAt.getTime(), burst.first ? new Date(burst.first).getTime() : orderAt.getTime()) - 60e3);
+  const title = 'TikTok LIVE ' + start.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/London' });
+  const [s] = await db()`insert into live_sessions (title, cpu_pence, fee_pct, started_at, auto) values (${title}, ${cpu}, ${Number(st?.fee_pct) || 5.1}, ${start}, true) returning id`;
+  await db()`update live_orders set session_id = ${s.id} where session_id is null and created_at >= ${start}`;
+}

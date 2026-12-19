@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { getSettings } from '@/lib/finance';
-import { currentSession, sessionStats, blendedCpu } from '@/lib/live';
+import { currentSession, sessionStats, blendedCpu, autoEnd } from '@/lib/live';
 import { tiktokConfigured, connectUrl, getAuth } from '@/lib/tiktokShop';
 import { SITE } from '@/lib/brand';
 import { gbp } from '@/lib/money';
@@ -10,6 +10,7 @@ import { fmtDate } from '@/lib/dates';
 import { PageHeader, Card, Field, Badge } from '@/components/ui';
 import { Submit, ConfirmDelete } from '@/components/client';
 import { LiveBoard } from '@/components/LiveBoard';
+import { PopOut, WaitForLive } from '@/components/PopOut';
 import { startSession, discardSession } from '@/lib/liveActions';
 
 export const dynamic = 'force-dynamic';
@@ -17,6 +18,7 @@ export const dynamic = 'force-dynamic';
 export default async function Live({ searchParams }: { searchParams: Promise<{ tt?: string; m?: string; ended?: string }> }) {
   await requireUser('owner');
   const sp = await searchParams;
+  await autoEnd();
   const s = await currentSession();
   if (s) return (<><PageHeader title="Live profit" sub="Every sale as it lands, with what you actually keep." /><LiveBoard initial={await sessionStats(s)} /></>);
 
@@ -26,7 +28,9 @@ export default async function Live({ searchParams }: { searchParams: Promise<{ t
   const fee = Number((st as any).fee_pct) || 5.1;
   return (
     <>
-      <PageHeader title="Live profit" sub="Open this while you're live. Each TikTok sale shows up within seconds with its fees, stock cost and profit, and your running profit, margin and profit per hour." />
+      <PageHeader title="Live profit" sub="Each TikTok sale shows up within seconds with its fees, stock cost and profit. Once TikTok is connected, a live starts by itself on its first order and ends after 20 quiet minutes, saving into Sales." actions={<PopOut />} />
+      {connected && <WaitForLive />}
+      {connected && <p className="mb-4 rounded-lg bg-[#e3f1e8] p-3 text-sm font-semibold text-good">Ready. Just go live on TikTok: this page switches over by itself when the first order comes in. On a second phone or iPad, open <b>{SITE.replace('https://', '')}/mini</b> and add it to the home screen for a scoreboard.</p>}
       {sp.tt === 'connected' && <p className="mb-4 rounded-lg bg-[#e3f1e8] p-3 text-sm font-semibold text-good">TikTok Shop connected{auth?.shop_name ? `: ${auth.shop_name}` : ''}.</p>}
       {sp.tt === 'error' && <p className="mb-4 rounded-lg bg-[#f9e2e0] p-3 text-sm font-semibold text-red">Couldn't connect: {sp.m}</p>}
       {sp.ended && <p className="mb-4 rounded-lg bg-[#e3f1e8] p-3 text-sm font-semibold text-good">Live ended.</p>}
@@ -38,7 +42,7 @@ export default async function Live({ searchParams }: { searchParams: Promise<{ t
             <Field label="TikTok fees %"><input name="fee" inputMode="decimal" defaultValue={fee} /></Field>
             <div className="flex items-end"><span className="text-[13px] text-ink2">Break-even per item: <b>{gbp(Math.ceil(cpu / (1 - fee / 100)))}</b></span></div>
             <div className="flex flex-wrap gap-2 sm:col-span-3">
-              <Submit>{connected ? 'Go live' : 'Go live (connect TikTok first)'}</Submit>
+              <Submit>{connected ? 'Start now (optional)' : 'Go live (connect TikTok first)'}</Submit>
               <button name="practice" value="1" className="rounded-lg border border-line px-4 py-2 text-sm font-bold">Practice run with pretend sales</button>
             </div>
             <p className="text-[13px] text-ink2 sm:col-span-3">Stock cost starts at your blended cost per item from your stock invoices. Change it for a batch that cost more or less, e.g. £9.00 for the Tommy polos.</p>

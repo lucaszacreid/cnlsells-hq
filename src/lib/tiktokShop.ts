@@ -1,6 +1,7 @@
 import 'server-only';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { db } from './db';
+import { autoStart } from './live';
 
 // TikTok Shop Partner API (Open API v202309). Keys come from Partner Center → App & Service → your app.
 const KEY = process.env.TIKTOK_APP_KEY || '', SECRET = process.env.TIKTOK_APP_SECRET || '', SERVICE = process.env.TIKTOK_SERVICE_ID || '';
@@ -75,11 +76,15 @@ async function upsertOrder(o: any) {
   const [sess] = await db()`select id from live_sessions where started_at <= ${created} and (ended_at is null or ended_at >= ${created}) and not practice order by started_at desc limit 1`;
   const lines = o.line_items || [], pay = o.payment || {};
   const title = lines.map((l: any) => l.sku_name || l.product_name).filter(Boolean).slice(0, 3).join(', ');
-  await db()`insert into live_orders (order_id, session_id, created_at, status, buyer, items, title, subtotal_pence, shipping_pence, seller_discount_pence, total_pence)
-    values (${String(o.id)}, ${sess?.id ?? null}, ${created}, ${o.status || ''}, ${o.buyer_nickname || o.user_id || ''}, ${lines.length || 1}, ${title},
+  // TikTok tags orders placed in a LIVE room; the field name varies by API version, so check the likely ones
+  const roomOf = (x: any) => x?.live_room_id || x?.live_id || x?.room_id || x?.content_id;
+  const isLive = !!(roomOf(o) || lines.some((l: any) => roomOf(l)) || /live/i.test(String(o.order_type || o.source || '')));
+  await db()`insert into live_orders (order_id, session_id, created_at, status, buyer, items, title, subtotal_pence, shipping_pence, seller_discount_pence, total_pence, is_live)
+    values (${String(o.id)}, ${sess?.id ?? null}, ${created}, ${o.status || ''}, ${o.buyer_nickname || o.user_id || ''}, ${lines.length || 1}, ${title}, ${isLive},
       ${pence(pay.sub_total)}, ${pence(pay.shipping_fee)}, ${pence(pay.seller_discount)}, ${pence(pay.total_amount)})
     on conflict (order_id) do update set status = excluded.status, items = excluded.items, title = excluded.title, subtotal_pence = excluded.subtotal_pence,
-      shipping_pence = excluded.shipping_pence, seller_discount_pence = excluded.seller_discount_pence, total_pence = excluded.total_pence, updated_at = now()`;
+      shipping_pence = excluded.shipping_pence, seller_discount_pence = excluded.seller_discount_pence, total_pence = excluded.total_pence, is_live = live_orders.is_live or excluded.is_live, updated_at = now()`;
+  if (!sess) await autoStart(created, isLive);
 }
 
 export async function fetchOrders(ids: string[]) {

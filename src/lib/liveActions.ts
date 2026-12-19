@@ -4,8 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { db } from './db';
 import { requireUser } from './auth';
 import { toPence } from './money';
-import { currentSession, sessionStats } from './live';
-import { giveawayLift } from './engagement';
+import { currentSession, finishSession } from './live';
 
 export async function startSession(f: FormData) {
   await requireUser('owner');
@@ -23,25 +22,9 @@ export async function endSession() {
   await requireUser('owner');
   const s = await currentSession();
   if (!s) redirect('/live');
-  await db()`update live_sessions set ended_at = now() where id = ${s.id}`;
-  const [done] = await db()`select * from live_sessions where id = ${s.id}`;
-  const st = await sessionStats(done);
-  if (!s.practice && st.totals.orders > 0) {
-    const start = new Date(s.started_at);
-    const local = new Date(start.toLocaleString('en-US', { timeZone: 'Europe/London' }));
-    const date = `${local.getFullYear()}-${String(local.getMonth() + 1).padStart(2, '0')}-${String(local.getDate()).padStart(2, '0')}`;
-    const [r] = await db()`insert into streams (date, title, platform, source, items_sold, orders, gross_pence, fees_pence, cogs_pence, start_at, duration_mins, notes)
-      values (${date}, ${s.title}, 'tiktok', 'live', ${st.totals.items}, ${st.totals.orders}, ${st.totals.gross}, ${st.totals.fees}, ${st.totals.cost},
-        ${date + ' ' + String(local.getHours()).padStart(2, '0') + ':' + String(local.getMinutes()).padStart(2, '0')}, ${st.totals.minutes},
-        ${'Saved from the live profit screen. Fees are estimated at ' + s.fee_pct + '%: replace them with the settlement figures when they arrive.'}) returning id`;
-    await db()`update live_sessions set stream_id = ${r.id} where id = ${s.id}`;
-    const [ev] = await db()`select count(*) filter (where kind = 'giveaway')::int g, count(*) filter (where kind = 'bundle')::int b from live_events where session_id = ${s.id}`;
-    await db()`update streams set giveaways = ${ev.g}, bundles = ${ev.b}, giveaway_lift = ${await giveawayLift(s.id)} where id = ${r.id}`;
-    revalidatePath('/', 'layout');
-    redirect(`/sales/${r.id}?saved=1`);
-  }
-  revalidatePath('/live');
-  redirect(`/live?ended=${s.id}`);
+  const streamId = await finishSession(s.id);
+  revalidatePath('/', 'layout');
+  redirect(streamId ? `/sales/${streamId}?saved=1` : `/live?ended=${s.id}`);
 }
 
 /** Practice mode only: invents a sale so the screen can be tried before TikTok is connected. */
