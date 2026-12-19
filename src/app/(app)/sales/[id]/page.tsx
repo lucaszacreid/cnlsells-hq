@@ -8,6 +8,7 @@ import { PageHeader, Card, Field, Badge } from '@/components/ui';
 import { StreamForm } from '@/components/StreamForm';
 import { Submit, ConfirmDelete } from '@/components/client';
 import { Files } from '@/components/Files';
+import { StreamEngagement } from '@/components/Engagement';
 import { updateStream, deleteStream, addAllocation, removeAllocation } from '../actions';
 
 export default async function StreamPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string }> }) {
@@ -27,6 +28,7 @@ export default async function StreamPage({ params, searchParams }: { params: Pro
       <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Card title="Details"><StreamForm action={updateStream.bind(null, id)} s={s} /></Card>
         <div className="space-y-6">
+          <StreamEngagement id={id} />
           {s.room_id && <Card title="TikTok LIVE stats">
             <div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">{([
               ['Length', s.duration_mins ? `${Math.floor(s.duration_mins / 60)}h ${s.duration_mins % 60}m` : '—'],

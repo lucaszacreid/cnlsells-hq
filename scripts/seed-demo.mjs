@@ -13,7 +13,12 @@ const p = (pounds) => Math.round(pounds * 100);
 
 export async function seedDemo(sql) {
   const [{ n }] = await sql`select count(*)::int n from users`;
-  if (n > 0) return;
+  if (n > 0) {
+    // keep demo LIVE stats believable (older seeds had too few views for their likes and comments)
+    await sql`update streams set views = greatest(views, items_sold * 80) where views is not null and platform = 'tiktok'`;
+    await sql`update streams set likes = least(likes, views * 2), comments = least(comments, round(views * 0.12)), shares = least(shares, round(views * 0.015)) where views is not null`;
+    return;
+  }
   console.log('[demo] Seeding example data…');
   const today = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00Z');
   const start = addDays(today, -350);
@@ -59,7 +64,7 @@ export async function seedDemo(sql) {
       await sql`insert into streams (date, title, platform, items_sold, parcels, orders, customers, gross_pence, fees_pence, shipping_pence, refunds_pence, payout_pence, payout_date, source,
         start_at, duration_mins, views, impressions, new_followers, likes, comments, shares)
         values (${iso(d)}, ${pick(titles)}, 'tiktok', ${items}, ${Math.round(items * 0.82)}, ${Math.round(items * 0.82)}, ${Math.round(items * 0.6)}, ${gross}, ${fees}, ${Math.round(gross * 0.004)}, ${refunds}, ${gross - fees - refunds}, ${iso(addDays(d, 8))}, 'manual',
-        ${iso(d) + ' ' + String(startH).padStart(2, '0') + ':00'}, ${Math.round(hours * 60)}, ${int(8000, 40000)}, ${int(60000, 250000)}, ${int(40, 600)}, ${int(20000, 140000)}, ${int(2000, 15000)}, ${int(50, 900)})`;
+        ${iso(d) + ' ' + String(startH).padStart(2, '0') + ':00'}, ${Math.round(hours * 60)}, ${Math.round(items * between(60, 120))}, ${Math.round(items * between(400, 900))}, ${int(40, 600)}, ${Math.round(items * between(60, 180))}, ${Math.round(items * between(4, 12))}, ${Math.round(items * between(0.3, 1.5))})`;
     }
     if (dow === 3) {
       const items = Math.round(60 * g * between(0.8, 1.2)), gross = p(items * between(11, 16)), fees = Math.round(gross * 0.11);

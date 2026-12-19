@@ -226,6 +226,13 @@ create table if not exists live_orders (
   practice boolean default false, updated_at timestamptz default now());
 create index if not exists live_orders_session on live_orders (session_id, created_at);
 
+create table if not exists live_events (
+  id serial primary key, session_id int not null references live_sessions(id) on delete cascade, at timestamptz not null default now(),
+  kind text not null, note text default '');
+alter table streams add column if not exists giveaways int default 0;
+alter table streams add column if not exists bundles int default 0;
+alter table streams add column if not exists giveaway_lift numeric;
+
 create table if not exists deadlines_done (key text primary key, done_at timestamptz default now());
 create table if not exists custom_deadlines (
   id serial primary key, title text not null, date date not null, notes text default '', done boolean default false);

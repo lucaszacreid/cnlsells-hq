@@ -5,6 +5,7 @@ import { db } from './db';
 import { requireUser } from './auth';
 import { toPence } from './money';
 import { currentSession, sessionStats } from './live';
+import { giveawayLift } from './engagement';
 
 export async function startSession(f: FormData) {
   await requireUser('owner');
@@ -34,6 +35,8 @@ export async function endSession() {
         ${date + ' ' + String(local.getHours()).padStart(2, '0') + ':' + String(local.getMinutes()).padStart(2, '0')}, ${st.totals.minutes},
         ${'Saved from the live profit screen. Fees are estimated at ' + s.fee_pct + '%: replace them with the settlement figures when they arrive.'}) returning id`;
     await db()`update live_sessions set stream_id = ${r.id} where id = ${s.id}`;
+    const [ev] = await db()`select count(*) filter (where kind = 'giveaway')::int g, count(*) filter (where kind = 'bundle')::int b from live_events where session_id = ${s.id}`;
+    await db()`update streams set giveaways = ${ev.g}, bundles = ${ev.b}, giveaway_lift = ${await giveawayLift(s.id)} where id = ${r.id}`;
     revalidatePath('/', 'layout');
     redirect(`/sales/${r.id}?saved=1`);
   }
@@ -62,4 +65,12 @@ export async function discardSession(id: number) {
   await db()`delete from live_sessions where id = ${id} and (practice or stream_id is null)`;
   revalidatePath('/live');
   redirect('/live');
+}
+
+export async function logEvent(kind: string) {
+  await requireUser('owner');
+  const s = await currentSession();
+  if (!s || !['giveaway', 'bundle', 'flash'].includes(kind)) return;
+  await db()`insert into live_events (session_id, kind) values (${s.id}, ${kind})`;
+  revalidatePath('/live');
 }

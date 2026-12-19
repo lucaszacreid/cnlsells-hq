@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { simulateSale, endSession } from '@/lib/liveActions';
+import { simulateSale, endSession, logEvent } from '@/lib/liveActions';
 
 const gbp = (p: number, dp = true) => (p < 0 ? '−' : '') + '£' + (Math.abs(p) / 100).toLocaleString('en-GB', { minimumFractionDigits: dp ? 2 : 0, maximumFractionDigits: dp ? 2 : 0 });
 const time = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -57,6 +57,17 @@ export function LiveBoard({ initial }: { initial: any }) {
         <div className="rounded-2xl border border-line bg-white p-5"><div className="text-sm font-semibold text-ink2">Average per item</div><div className={`mt-1 text-4xl font-extrabold tabular-nums ${t.avgItem && t.avgItem < s.breakEven ? 'text-red' : ''}`}>{gbp(t.avgItem)}</div><div className="mt-1 text-sm text-ink2">break-even {gbp(s.breakEven)} · last 15 min {t.last15Avg ? gbp(t.last15Avg) : '—'}</div></div>
       </div>
 
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" onClick={() => logEvent('giveaway')} className="min-h-[44px] rounded-xl bg-[#c9a227] px-4 text-sm font-extrabold text-ink">Giveaway now</button>
+        <button type="button" onClick={() => logEvent('bundle')} className="min-h-[44px] rounded-xl border-2 border-ink bg-white px-4 text-sm font-extrabold">Bundle offer</button>
+        <button type="button" onClick={() => logEvent('flash')} className="min-h-[44px] rounded-xl border-2 border-ink bg-white px-4 text-sm font-extrabold">Flash deal</button>
+        <span className="text-[13px] text-ink2">Tap when you do one, so the system can learn what works. {d.events?.length ? `This live: ${['giveaway', 'bundle', 'flash'].map(k => `${d.events.filter((e: any) => e.kind === k).length} ${k}${d.events.filter((e: any) => e.kind === k).length === 1 ? '' : 's'}`).join(' · ')}` : ''}</span>
+        <span className="flex-1" />
+        {d.pace != null && <span className={`rounded-full px-3 py-1 text-sm font-bold ${d.pace >= 0 ? 'bg-[#e3f1e8] text-good' : 'bg-[#fbefcf] text-[#7a5600]'}`}>{d.pace >= 0 ? '▲' : '▼'} {Math.abs(Math.round(d.pace * 100))}% vs your usual pace</span>}
+        {d.buyers > 0 && <span className="rounded-full bg-paper px-3 py-1 text-sm font-bold text-ink2">{Math.round(d.repeatShare * 100)}% of buyers bought 2+</span>}
+      </div>
+      {d.prompts?.length > 0 && <div className="space-y-2">{d.prompts.map((p: any, i: number) => (
+        <p key={i} className={`rounded-xl p-3 text-[15px] font-semibold ${p.tone === 'go' ? 'bg-[#e3f1e8] text-good' : p.tone === 'warn' ? 'bg-[#fbefcf] text-[#7a5600]' : 'bg-white border border-line text-ink2'}`}>{p.text}</p>))}</div>}
       {t.under > 0 && <p className="rounded-xl bg-[#fbefcf] p-3 text-[15px] font-semibold text-[#7a5600]">{t.under} sale{t.under === 1 ? '' : 's'} went under break-even ({gbp(s.breakEven)} an item). Raise the starting price or hold the next lots.</p>}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">

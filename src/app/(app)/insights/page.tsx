@@ -6,6 +6,7 @@ import { fmtDate, today } from '@/lib/dates';
 import { Card, Field, Badge } from '@/components/ui';
 import { Submit } from '@/components/client';
 import { saveTarget, saveCount } from './actions';
+import { EngagementOverview } from '@/components/Engagement';
 
 export const dynamic = 'force-dynamic';
 
@@ -77,6 +78,7 @@ export default async function Insights() {
         </div>
       </Card>}
 
+      <div className="mb-6"><EngagementOverview /></div>
       <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Card title="What to do next">
           <ul className="space-y-3">{x.tips.map((t, i) => (
