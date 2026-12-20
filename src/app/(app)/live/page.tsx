@@ -12,6 +12,9 @@ import { Submit, ConfirmDelete } from '@/components/client';
 import { LiveBoard } from '@/components/LiveBoard';
 import { PopOut, WaitForLive } from '@/components/PopOut';
 import { startSession, discardSession } from '@/lib/liveActions';
+import { overlayState, overlayControls } from '@/lib/overlay';
+import { saveBannerTexts, newBannerLink } from '@/lib/overlayActions';
+import { CopyLink } from '@/components/client';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +23,7 @@ export default async function Live({ searchParams }: { searchParams: Promise<{ t
   const sp = await searchParams;
   await autoEnd();
   const s = await currentSession();
-  if (s) return (<><PageHeader title="Live profit" sub="Every sale as it lands, with what you actually keep." /><LiveBoard initial={await sessionStats(s)} /></>);
+  if (s) return (<><PageHeader title="Live profit" sub="Every sale as it lands, with what you actually keep." /><LiveBoard initial={{ ...(await sessionStats(s)), overlay: await overlayControls() }} /></>);
 
   const [st, cpu, auth, past] = await Promise.all([getSettings(), blendedCpu(), getAuth().catch(() => null),
     db()`select ls.*, (select count(*) from live_orders lo where lo.session_id = ls.id)::int orders, (select coalesce(sum(subtotal_pence),0) from live_orders lo where lo.session_id = ls.id)::bigint gross from live_sessions ls order by started_at desc limit 8`]);
@@ -66,6 +69,7 @@ export default async function Live({ searchParams }: { searchParams: Promise<{ t
             </ol>}
         </Card>
       </div>
+      <div className="mt-6"><BannerSetup /></div>
       {past.length > 0 && <div className="mt-6"><Card title="Recent lives">
         <table className="t"><thead><tr><th>Started</th><th>Name</th><th className="r">Orders</th><th className="r">Sales</th><th></th></tr></thead><tbody>
           {past.map((p: any) => <tr key={p.id}><td>{fmtDate(new Date(p.started_at).toISOString().slice(0, 10))}</td><td>{p.title} {p.practice && <Badge>practice</Badge>}</td><td className="r">{p.orders}</td><td className="r">{gbp(Number(p.gross))}</td>
@@ -73,5 +77,29 @@ export default async function Live({ searchParams }: { searchParams: Promise<{ t
         </tbody></table>
       </Card></div>}
     </>
+  );
+}
+
+async function BannerSetup() {
+  const o = await overlayState();
+  if (!o) return null;
+  const screen = `${SITE}/overlay/${o.token}`, overlay = `${screen}?look=overlay`;
+  return (
+    <Card title="Stream banner for viewers" actions={<a href={`/overlay/${o.token}?demo=1`} target="_blank" className="text-[13px] font-bold underline">Preview with pretend sales</a>}>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div className="space-y-3 text-[14px]">
+          <p>Thanks buyers by their TikTok name, celebrates auction winners, reminds new viewers about <b>Custom Bid</b>, explains <b>sudden death</b> when you switch to it, shows the <b>sizes</b> you're selling and a <b>giveaway countdown</b>. One pop-up at a time, a few seconds each. It never shows amounts or profit.</p>
+          <div><b>Streaming from your phone:</b> open this link full screen on a TV, monitor or iPad that's in the shot (Mac: AirPlay or a second screen):<div className="mt-1 flex items-center gap-2"><code className="flex-1 truncate rounded bg-paper px-2 py-1 text-[12px]">{screen}</code><CopyLink url={screen} label="Copy" /></div></div>
+          <div><b>Streaming from the Mac (OBS / LIVE Studio):</b> add this as a browser or link source, 1080×1920, transparent:<div className="mt-1 flex items-center gap-2"><code className="flex-1 truncate rounded bg-paper px-2 py-1 text-[12px]">{overlay}</code><CopyLink url={overlay} label="Copy" /></div></div>
+          <div className="text-[13px] text-ink2">Control it during the live from the mini screen or the live screen: Regular / Sudden death, sizes, countdown. Keep these links private. If one gets out, <form action={newBannerLink} className="inline"><button className="underline">make a new link</button></form>.</div>
+        </div>
+        <form action={saveBannerTexts} className="space-y-3">
+          <Field label="Custom Bid reminder (repeats every couple of minutes)"><textarea name="tip_custom" rows={2} defaultValue={o.tip_custom} /></Field>
+          <Field label="Sudden death explanation"><textarea name="tip_sudden" rows={2} defaultValue={o.tip_sudden} /></Field>
+          <Field label="Regular auction explanation"><textarea name="tip_regular" rows={2} defaultValue={o.tip_regular} /></Field>
+          <Submit variant="light">Save wording</Submit>
+        </form>
+      </div>
+    </Card>
   );
 }

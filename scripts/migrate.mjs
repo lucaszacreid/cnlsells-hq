@@ -238,6 +238,14 @@ create unique index if not exists product_costs_sku on product_costs (lower(sku)
 create table if not exists cost_rules (id serial primary key, keyword text not null, cost_pence int not null default 0, note text default '', created_at timestamptz default now());
 create table if not exists session_lots (id serial primary key, session_id int not null references live_sessions(id) on delete cascade, lot_from int not null, lot_to int not null, cost_pence int not null, label text default '');
 alter table settings add column if not exists default_cost_pct numeric default 0;
+create table if not exists overlay_state (
+  id int primary key default 1, token text not null default md5(random()::text || clock_timestamp()::text), sizes text default '', auction_mode text default 'regular',
+  countdown_until timestamptz, countdown_label text default 'Next giveaway', tips_on boolean default true, popups_on boolean default true,
+  tip_custom text default 'New here? Tap Custom Bid and set the most you''d pay. It bids for you, one step at a time, so you never miss out.',
+  tip_sudden text default 'SUDDEN DEATH: no extra time. Whoever is highest when the timer hits 0 wins. Set your Custom Bid now!',
+  tip_regular text default 'Bids in the last seconds add time, so there''s always a chance to come back in.',
+  mode_changed_at timestamptz default now(), updated_at timestamptz default now());
+insert into overlay_state (id) values (1) on conflict (id) do nothing;
 alter table settings add column if not exists platform_fees jsonb default '{}'::jsonb;
 alter table live_sessions add column if not exists auto boolean default false;
 alter table streams add column if not exists bundles int default 0;

@@ -3,6 +3,7 @@ import { getUser } from '@/lib/auth';
 import { currentSession, sessionStats, autoEnd } from '@/lib/live';
 import { tiktokConfigured, getAuth, syncSince } from '@/lib/tiktokShop';
 import { db } from '@/lib/db';
+import { overlayControls } from '@/lib/overlay';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +19,7 @@ export async function GET() {
       try { await syncSince(new Date(Date.now() - 15 * 60e3)); s = await currentSession(); } catch {}
     }
   }
-  if (!s) return NextResponse.json({ session: null, connected: tiktokConfigured() });
+  if (!s) return NextResponse.json({ session: null, connected: tiktokConfigured(), overlay: await overlayControls() });
   let syncError = '';
   // webhooks bring each sale in instantly; this re-check every ~45s catches any TikTok didn't deliver
   if (!s.practice && tiktokConfigured()) {
@@ -28,5 +29,5 @@ export async function GET() {
       catch (e: any) { syncError = String(e?.message || e); await db()`update tiktok_auth set last_error = ${syncError} where id = 1`; }
     }
   }
-  return NextResponse.json({ ...(await sessionStats(s)), syncError });
+  return NextResponse.json({ ...(await sessionStats(s)), syncError, overlay: await overlayControls() });
 }

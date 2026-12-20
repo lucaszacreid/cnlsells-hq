@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { simulateSale, endSession, logEvent } from '@/lib/liveActions';
 import { PopOut } from './PopOut';
 import { addLots, deleteLots } from '@/lib/costActions';
+import { BannerControls } from './BannerControls';
 
 const gbp = (p: number, dp = true) => (p < 0 ? '−' : '') + '£' + (Math.abs(p) / 100).toLocaleString('en-GB', { minimumFractionDigits: dp ? 2 : 0, maximumFractionDigits: dp ? 2 : 0 });
 const time = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -84,6 +85,7 @@ export function LiveBoard({ initial }: { initial: any }) {
             </tbody></table></div>)}
         </section>
         <section className="space-y-3 rounded-2xl border border-line bg-white p-5 text-[14px]">
+          <BannerControls o={d.overlay} />
           <h2 className="text-lg font-extrabold">Breakdown</h2>
           <div className="flex justify-between"><span>Sales</span><b>{gbp(t.gross)}</b></div>
           <div className="flex justify-between"><span>TikTok fees ({s.feePct}%)</span><span>{gbp(-t.fees)}</span></div>

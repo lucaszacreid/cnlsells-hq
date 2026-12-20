@@ -1,0 +1,32 @@
+import 'server-only';
+import { db } from './db';
+import { lotNumber } from './costing';
+
+export async function overlayState() {
+  const [o] = await db()`select * from overlay_state where id = 1`;
+  return o as any;
+}
+
+/** What the stream banner needs: settings plus orders from the last few minutes (public handles only, never amounts). */
+export async function overlayFeed(since: Date) {
+  const o = await overlayState();
+  const orders = await db()`select lo.order_id, lo.created_at, lo.buyer, lo.title, lo.items, lo.is_live, lo.status
+    from live_orders lo join live_sessions s on s.id = lo.session_id
+    where lo.created_at > ${since} and s.ended_at is null and upper(lo.status) not in ('CANCELLED','CANCEL') order by lo.created_at asc limit 30`;
+  const counts = await db()`select buyer, sum(items)::int n from live_orders lo join live_sessions s on s.id = lo.session_id where s.ended_at is null and upper(lo.status) not in ('CANCELLED','CANCEL') and buyer <> '' group by buyer`;
+  const total = new Map(counts.map((c: any) => [c.buyer, c.n]));
+  return {
+    state: { sizes: o.sizes, mode: o.auction_mode, modeChangedAt: new Date(o.mode_changed_at).toISOString(), countdownUntil: o.countdown_until ? new Date(o.countdown_until).toISOString() : null,
+      countdownLabel: o.countdown_label, tipsOn: o.tips_on, popupsOn: o.popups_on, tips: { custom: o.tip_custom, sudden: o.tip_sudden, regular: o.tip_regular } },
+    events: orders.map((r: any) => {
+      const lot = lotNumber(r.title);
+      return { id: r.order_id, at: new Date(r.created_at).toISOString(), buyer: String(r.buyer || '').replace(/^@/, ''), kind: lot != null ? 'win' : 'buy', lot, item: lot != null ? null : String(r.title || '').slice(0, 40), total: total.get(r.buyer) || 1 };
+    }),
+    now: new Date().toISOString(),
+  };
+}
+
+export async function overlayControls() {
+  const o = await overlayState();
+  return o ? { sizes: o.sizes, mode: o.auction_mode, countdownUntil: o.countdown_until ? new Date(o.countdown_until).toISOString() : null, popupsOn: o.popups_on, tipsOn: o.tips_on } : null;
+}

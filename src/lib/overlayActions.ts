@@ -1,0 +1,25 @@
+'use server';
+import { revalidatePath } from 'next/cache';
+import { db } from './db';
+import { requireUser } from './auth';
+
+const touch = () => { revalidatePath('/live'); revalidatePath('/mini'); };
+
+export async function setSizes(text: string) { await requireUser('owner'); await db()`update overlay_state set sizes = ${String(text).slice(0, 140)}, updated_at = now() where id = 1`; touch(); }
+export async function setMode(mode: 'regular' | 'sudden') { await requireUser('owner'); await db()`update overlay_state set auction_mode = ${mode === 'sudden' ? 'sudden' : 'regular'}, mode_changed_at = now() where id = 1`; touch(); }
+export async function startCountdown(minutes: number, label = 'Next giveaway') {
+  await requireUser('owner');
+  const m = Math.max(0, Math.min(120, Number(minutes) || 0));
+  await db()`update overlay_state set countdown_until = ${m ? new Date(Date.now() + m * 60e3) : null}, countdown_label = ${label} where id = 1`; touch();
+}
+export async function toggleBanner(key: 'tips' | 'popups', on: boolean) {
+  await requireUser('owner');
+  if (key === 'tips') await db()`update overlay_state set tips_on = ${on} where id = 1`; else await db()`update overlay_state set popups_on = ${on} where id = 1`;
+  touch();
+}
+export async function saveBannerTexts(f: FormData) {
+  await requireUser('owner');
+  const g = (k: string) => String(f.get(k) || '').trim().slice(0, 220);
+  await db()`update overlay_state set tip_custom = ${g('tip_custom')}, tip_sudden = ${g('tip_sudden')}, tip_regular = ${g('tip_regular')} where id = 1`; touch();
+}
+export async function newBannerLink() { await requireUser('owner'); await db()`update overlay_state set token = md5(random()::text || clock_timestamp()::text) where id = 1`; touch(); }

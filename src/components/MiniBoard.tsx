@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { logEvent } from '@/lib/liveActions';
+import { BannerControls } from './BannerControls';
 
 const gbp = (p: number, dp = false) => (p < 0 ? '−' : '') + '£' + (Math.abs(p) / 100).toLocaleString('en-GB', { minimumFractionDigits: dp ? 2 : 0, maximumFractionDigits: dp ? 2 : 0 });
 
@@ -19,6 +20,7 @@ export function MiniBoard({ initial }: { initial: any }) {
     <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-ink p-6 text-center text-white">
       <div className="h-3 w-3 animate-pulse rounded-full bg-white/50" />
       <div className="text-lg font-extrabold">Waiting for your live</div>
+      <div className="w-full max-w-[320px] text-left"><BannerControls o={d?.overlay} dark /></div>
       <div className="max-w-[260px] text-sm text-white/70">{d?.connected === false ? 'TikTok Shop isn’t connected yet. Connect it on the Live profit page.' : 'This starts by itself on the first order from your LIVE. Leave it open.'}</div>
     </div>
   );
@@ -46,6 +48,7 @@ export function MiniBoard({ initial }: { initial: any }) {
         {[['giveaway', 'Giveaway'], ['bundle', 'Bundle'], ['flash', 'Flash']].map(([k, l]) => (
           <button key={k} type="button" onClick={() => tap(k)} className={`min-h-[44px] rounded-xl text-sm font-extrabold ${tapped === k ? 'bg-[#7ee0a1] text-ink' : k === 'giveaway' ? 'bg-[#c9a227] text-ink' : 'bg-white text-ink'}`}>{tapped === k ? 'Logged ✓' : l}</button>))}
       </div>
+      <BannerControls o={d.overlay} dark />
       <ul className="space-y-1 text-[13px]">{d.feed.filter((r: any) => r.live).slice(0, 4).map((r: any) => (
         <li key={r.id} className="flex justify-between gap-2 border-t border-white/10 pt-1"><span className="truncate text-white/80">{r.buyer || 'Buyer'} · {r.title || 'item'}</span><span className={`font-bold tabular-nums ${r.profit < 0 ? 'text-[#ff8a80]' : 'text-[#7ee0a1]'}`}>{gbp(r.gross, true)}</span></li>))}</ul>
     </div>
