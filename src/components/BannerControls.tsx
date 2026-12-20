@@ -5,7 +5,7 @@ import { setSizes, setMode, startCountdown, toggleBanner } from '@/lib/overlayAc
 /** Stream banner controls, shown on the mini screen and the live screen. */
 export function BannerControls({ o, dark = false }: { o: any; dark?: boolean }) {
   const [sizes, setS] = useState(o?.sizes || '');
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const [now, setNow] = useState(0);
   useEffect(() => { setNow(Date.now()); const t = setInterval(() => setNow(Date.now()), 15000); return () => clearInterval(t); }, [o?.countdownUntil]);
   if (!o) return null;
@@ -18,6 +18,11 @@ export function BannerControls({ o, dark = false }: { o: any; dark?: boolean }) 
         <span>Stream banner {o.mode === 'sudden' && <span className="ml-1 whitespace-nowrap rounded bg-[#e0352b] px-1.5 text-[11px] text-white">SUDDEN DEATH</span>}{cd > 0 && <span className="ml-1 whitespace-nowrap text-[12px] font-semibold opacity-70">giveaway in {cd}m</span>}</span><span>{open ? '–' : '+'}</span>
       </button>
       {open && <div className="mt-3 space-y-3 text-sm">
+        <div className="grid grid-cols-2 gap-2">
+          <a href={`/overlay/${o.token}`} target="_blank" rel="noopener" className={`flex min-h-[40px] items-center justify-center rounded-lg text-center font-bold ${dark ? 'bg-[#c9a227] text-[#17130a]' : 'bg-[#c9a227] text-[#17130a]'}`}>Open viewer banner ↗</a>
+          <a href={`/overlay/${o.token}?demo=1`} target="_blank" rel="noopener" className={`flex min-h-[40px] items-center justify-center rounded-lg text-center font-bold ${btn}`}>Preview with fake sales</a>
+        </div>
+        <p className="text-[12px] opacity-70">Open the banner on the TV / iPad in shot (full screen). It updates by itself as you use these buttons and as sales come in.</p>
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={() => setMode('regular')} className={`min-h-[40px] rounded-lg font-bold ${o.mode !== 'sudden' ? on : btn}`}>Regular</button>
           <button type="button" onClick={() => setMode('sudden')} className={`min-h-[40px] rounded-lg font-bold ${o.mode === 'sudden' ? 'bg-[#e0352b] text-white' : btn}`}>⚡ Sudden death</button>

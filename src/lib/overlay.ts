@@ -28,5 +28,5 @@ export async function overlayFeed(since: Date) {
 
 export async function overlayControls() {
   const o = await overlayState();
-  return o ? { sizes: o.sizes, mode: o.auction_mode, countdownUntil: o.countdown_until ? new Date(o.countdown_until).toISOString() : null, popupsOn: o.popups_on, tipsOn: o.tips_on } : null;
+  return o ? { token: o.token, sizes: o.sizes, mode: o.auction_mode, countdownUntil: o.countdown_until ? new Date(o.countdown_until).toISOString() : null, popupsOn: o.popups_on, tipsOn: o.tips_on } : null;
 }
