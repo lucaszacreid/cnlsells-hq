@@ -40,7 +40,7 @@ export function MiniBoard({ initial }: { initial: any }) {
         <div className="rounded-xl bg-white/10 p-2"><div className="text-[11px] text-white/60">Items</div><div className="text-lg font-extrabold tabular-nums">{t.items}</div></div>
         <div className="rounded-xl bg-white/10 p-2"><div className="text-[11px] text-white/60">Margin</div><div className={`text-lg font-extrabold tabular-nums ${marginTone}`}>{Math.round(t.margin * 100)}%</div></div>
       </div>
-      <div className="rounded-xl bg-white/10 p-2 text-center text-sm">Avg <b className={t.avgItem && t.avgItem < s.breakEven ? 'text-[#ff8a80]' : ''}>{gbp(t.avgItem, true)}</b> · break-even {gbp(s.breakEven, true)}{t.last15Avg ? <> · last 15m <b>{gbp(t.last15Avg, true)}</b></> : null}</div>
+      <div className="rounded-xl bg-white/10 p-2 text-center text-sm">Avg <b className={t.avgItem && t.avgItem < s.breakEven ? 'text-[#ff8a80]' : ''}>{gbp(t.avgItem, true)}</b> · {d.costing?.exactShare > 0.3 ? `${Math.round(d.costing.exactShare * 100)}% costed exactly` : `break-even ${gbp(s.breakEven, true)}`}{t.last15Avg ? <> · last 15m <b>{gbp(t.last15Avg, true)}</b></> : null}</div>
       {prompt && <div className={`rounded-xl p-3 text-[14px] font-semibold ${prompt.tone === 'go' ? 'bg-[#1f6b3a]' : prompt.tone === 'warn' ? 'bg-[#8a6200]' : 'bg-white/10'}`}>{prompt.text}</div>}
       <div className="grid grid-cols-3 gap-2">
         {[['giveaway', 'Giveaway'], ['bundle', 'Bundle'], ['flash', 'Flash']].map(([k, l]) => (

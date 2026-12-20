@@ -38,14 +38,15 @@ export default async function Live({ searchParams }: { searchParams: Promise<{ t
         <Card title="Start a live">
           <form action={startSession} className="grid gap-4 sm:grid-cols-3">
             <Field label="Name" className="sm:col-span-3"><input name="title" placeholder="e.g. Sunday hoodie drop" /></Field>
-            <Field label="Stock cost per item £"><input name="cpu" inputMode="decimal" defaultValue={(cpu / 100).toFixed(2)} /></Field>
+            <Field label="Default cost per item £ (blank = use % of price)"><input name="cpu" inputMode="decimal" defaultValue={(cpu / 100).toFixed(2)} /></Field>
             <Field label="TikTok fees %"><input name="fee" inputMode="decimal" defaultValue={fee} /></Field>
             <div className="flex items-end"><span className="text-[13px] text-ink2">Break-even per item: <b>{gbp(Math.ceil(cpu / (1 - fee / 100)))}</b></span></div>
+            <Field label="Lot ranges (optional): one per line" className="sm:col-span-3"><textarea name="lots" rows={3} placeholder={'1-150 9.00 Tommy polos\n151-400 5.40 hoodies\n401-500 1.60 beanies'} className="font-mono text-[13px]" /></Field>
             <div className="flex flex-wrap gap-2 sm:col-span-3">
               <Submit>{connected ? 'Start now (optional)' : 'Go live (connect TikTok first)'}</Submit>
               <button name="practice" value="1" className="rounded-lg border border-line px-4 py-2 text-sm font-bold">Practice run with pretend sales</button>
             </div>
-            <p className="text-[13px] text-ink2 sm:col-span-3">Stock cost starts at your blended cost per item from your stock invoices. Change it for a batch that cost more or less, e.g. £9.00 for the Tommy polos.</p>
+            <p className="text-[13px] text-ink2 sm:col-span-3">Each sale is costed item by item: first from your <Link href="/costs" className="underline">item cost list</Link> (by SKU or name), then these lot ranges, then your keyword rules, and only then this default. The default starts at your average cost from stock invoices.</p>
           </form>
         </Card>
         <Card title="TikTok Shop connection" actions={connected ? <Badge tone="good">connected</Badge> : <Badge tone="warn">not connected</Badge>}>

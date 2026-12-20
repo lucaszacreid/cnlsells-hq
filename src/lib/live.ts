@@ -1,6 +1,7 @@
 import 'server-only';
 import { db } from './db';
 import { BLENDED } from './finance';
+import { costResolver, platformFees, SOURCE_LABEL, type Line, type CostSource } from './costing';
 
 const DEAD = new Set(['CANCELLED', 'CANCEL', 'UNPAID']);
 
@@ -17,14 +18,27 @@ export async function currentSession() {
 /** Everything the live screen shows for one session. */
 export async function sessionStats(s: any) {
   const orders = await db()`select * from live_orders where session_id = ${s.id} order by created_at desc`;
-  const fee = Number(s.fee_pct) / 100, cpu = Number(s.cpu_pence) || 0;
-  const breakEven = cpu ? Math.ceil(cpu / (1 - fee)) : 0;
+  const cpu = Number(s.cpu_pence) || 0;
+  const fees = await platformFees();
+  const feeOf = (platform: string) => platform === 'tiktok' || !platform ? { pct: Number(s.fee_pct), fixed: 0 } : fees[platform] ?? { pct: Number(s.fee_pct), fixed: 0 };
+  const breakEven = cpu ? Math.ceil(cpu / (1 - Number(s.fee_pct) / 100)) : 0;
+  const resolve = await costResolver(s.id, cpu);
+  const bySource: Record<string, number> = {};
   const rows = orders.map((o: any) => {
     const live = !DEAD.has(String(o.status).toUpperCase());
-    const gross = Number(o.subtotal_pence), fees = Math.round(gross * fee), cost = cpu * Number(o.items);
-    const each = Math.round(gross / Math.max(1, Number(o.items)));
-    return { id: o.order_id, at: new Date(o.created_at).toISOString(), buyer: o.buyer, title: o.title, items: Number(o.items), status: o.status, live,
-      gross, fees, cost, profit: gross - fees - cost, under: live && breakEven > 0 && each < breakEven };
+    const gross = Number(o.subtotal_pence), n = Math.max(1, Number(o.items));
+    const lines: Line[] = Array.isArray(o.lines) && o.lines.length ? o.lines : [{ name: o.title, qty: n, price: Math.round(gross / n) }];
+    const f = feeOf(o.platform);
+    let cost = 0, under = false; const srcs = new Set<CostSource>();
+    for (const l of lines) {
+      const c = resolve(l); cost += c.each * (l.qty || 1); srcs.add(c.source);
+      if (live) bySource[c.source] = (bySource[c.source] || 0) + (l.qty || 1);
+      const be = c.each ? Math.ceil((c.each + f.fixed / Math.max(1, lines.length)) / (1 - f.pct / 100)) : 0;
+      if (live && be && (l.price || 0) < be) under = true;
+    }
+    const fee = Math.round(gross * f.pct / 100) + (gross > 0 ? f.fixed : 0);
+    return { id: o.order_id, at: new Date(o.created_at).toISOString(), buyer: o.buyer, title: o.title, items: n, status: o.status, live, platform: o.platform || 'tiktok',
+      gross, fees: fee, cost, profit: gross - fee - cost, under, costedBy: [...srcs].map(x => SOURCE_LABEL[x]).join(', ') };
   });
   const ok = rows.filter(r => r.live);
   const sum = (k: 'gross' | 'fees' | 'cost' | 'profit' | 'items') => ok.reduce((a, r) => a + r[k], 0);
@@ -59,6 +73,10 @@ export async function sessionStats(s: any) {
   return {
     events: events.map((e: any) => ({ kind: e.kind, at: new Date(e.at).toISOString() })),
     prompts, pace, repeatShare, buyers: byBuyer.size,
+    costing: (() => { const total = Object.values(bySource).reduce((a, b) => a + b, 0) || 0; const exact = (bySource.sku || 0) + (bySource.lots || 0) + (bySource.rule || 0);
+      return { total, exactShare: total ? exact / total : 0, bySource: Object.entries(bySource).map(([k, v]) => ({ source: SOURCE_LABEL[k as CostSource], items: v })), missing: bySource.none || 0 }; })(),
+    lots: (await db()`select id, lot_from, lot_to, cost_pence, label from session_lots where session_id = ${s.id} order by lot_from`).map((l: any) => ({ id: l.id, from: l.lot_from, to: l.lot_to, cost: Number(l.cost_pence), label: l.label })),
+    platforms: [...new Set(rows.filter(r => r.live).map(r => r.platform))],
     session: { id: s.id, title: s.title, startedAt: new Date(s.started_at).toISOString(), endedAt: s.ended_at ? new Date(s.ended_at).toISOString() : null, practice: s.practice, cpu, feePct: Number(s.fee_pct), breakEven },
     totals: { ...t, orders: ok.length, cancelled: rows.length - ok.length, margin: t.gross ? t.profit / t.gross : 0, perHour: Math.round(t.profit / hours), avgItem: t.items ? Math.round(t.gross / t.items) : 0,
       under: ok.filter(r => r.under).length, last15Items: last15.reduce((a, r) => a + r.items, 0), last15Avg: last15.length ? Math.round(last15.reduce((a, r) => a + r.gross, 0) / Math.max(1, last15.reduce((a, r) => a + r.items, 0))) : 0, minutes: Math.round(hours * 60) },

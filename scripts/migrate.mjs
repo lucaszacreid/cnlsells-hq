@@ -231,6 +231,14 @@ create table if not exists live_events (
   kind text not null, note text default '');
 alter table streams add column if not exists giveaways int default 0;
 alter table live_orders add column if not exists is_live boolean default false;
+alter table live_orders add column if not exists lines jsonb default '[]'::jsonb;
+alter table live_orders add column if not exists platform text default 'tiktok';
+create table if not exists product_costs (id serial primary key, sku text default '', name text default '', cost_pence int not null default 0, updated_at timestamptz default now());
+create unique index if not exists product_costs_sku on product_costs (lower(sku)) where sku <> '';
+create table if not exists cost_rules (id serial primary key, keyword text not null, cost_pence int not null default 0, note text default '', created_at timestamptz default now());
+create table if not exists session_lots (id serial primary key, session_id int not null references live_sessions(id) on delete cascade, lot_from int not null, lot_to int not null, cost_pence int not null, label text default '');
+alter table settings add column if not exists default_cost_pct numeric default 0;
+alter table settings add column if not exists platform_fees jsonb default '{}'::jsonb;
 alter table live_sessions add column if not exists auto boolean default false;
 alter table streams add column if not exists bundles int default 0;
 alter table streams add column if not exists giveaway_lift numeric;

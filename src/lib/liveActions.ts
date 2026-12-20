@@ -5,14 +5,16 @@ import { db } from './db';
 import { requireUser } from './auth';
 import { toPence } from './money';
 import { currentSession, finishSession } from './live';
+import { parseLotRanges } from './costing';
 
 export async function startSession(f: FormData) {
   await requireUser('owner');
   const open = await currentSession();
   if (open) redirect('/live');
   const practice = f.get('practice') === '1';
-  await db()`insert into live_sessions (title, cpu_pence, fee_pct, practice) values (${String(f.get('title') || '').trim() || (practice ? 'Practice run' : 'TikTok LIVE')},
-    ${toPence(f.get('cpu'))}, ${Number(f.get('fee')) || 5.1}, ${practice})`;
+  const [ns] = await db()`insert into live_sessions (title, cpu_pence, fee_pct, practice) values (${String(f.get('title') || '').trim() || (practice ? 'Practice run' : 'TikTok LIVE')},
+    ${toPence(f.get('cpu'))}, ${Number(f.get('fee')) || 5.1}, ${practice}) returning id`;
+  for (const r of parseLotRanges(String(f.get('lots') || ''))) await db()`insert into session_lots (session_id, lot_from, lot_to, cost_pence, label) values (${ns.id}, ${r.from}, ${r.to}, ${r.cost}, ${r.label})`;
   revalidatePath('/live');
   redirect('/live');
 }
@@ -36,9 +38,10 @@ export async function simulateSale() {
   const items = Math.random() < 0.85 ? 1 : 2;
   const each = Math.random() < 0.15 ? 400 + Math.round(Math.random() * 300) : 800 + Math.round(Math.random() * 1400);
   const n = await db()`select count(*)::int n from live_orders where session_id = ${s.id}`;
-  await db()`insert into live_orders (order_id, session_id, created_at, status, buyer, items, title, subtotal_pence, total_pence, practice)
+  const lot = n[0].n + 1;
+  await db()`insert into live_orders (order_id, session_id, created_at, status, buyer, items, title, subtotal_pence, total_pence, practice, lines)
     values (${'practice-' + s.id + '-' + Date.now()}, ${s.id}, now(), 'AWAITING_SHIPMENT', ${names[Math.floor(Math.random() * names.length)]}, ${items},
-      ${'Lot ' + (n[0].n + 1)}, ${each * items}, ${each * items + 349}, true)`;
+      ${'Lot ' + lot}, ${each * items}, ${each * items + 349}, true, ${db().json([{ name: 'Lot ' + lot, qty: items, price: each }] as any)})`;
   revalidatePath('/live');
 }
 

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { simulateSale, endSession, logEvent } from '@/lib/liveActions';
 import { PopOut } from './PopOut';
+import { addLots, deleteLots } from '@/lib/costActions';
 
 const gbp = (p: number, dp = true) => (p < 0 ? '−' : '') + '£' + (Math.abs(p) / 100).toLocaleString('en-GB', { minimumFractionDigits: dp ? 2 : 0, maximumFractionDigits: dp ? 2 : 0 });
 const time = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -56,7 +57,7 @@ export function LiveBoard({ initial }: { initial: any }) {
         </div>
         <div className="rounded-2xl border border-line bg-white p-5"><div className="text-sm font-semibold text-ink2">Sales</div><div className="mt-1 text-4xl font-extrabold tabular-nums">{gbp(t.gross, false)}</div><div className="mt-1 text-sm text-ink2">{t.items} items · {t.orders} orders</div></div>
         <div className="rounded-2xl border border-line bg-white p-5"><div className="text-sm font-semibold text-ink2">Margin</div><div className={`mt-1 text-4xl font-extrabold tabular-nums ${good ? 'text-good' : ok ? 'text-[#8a6200]' : 'text-red'}`}>{Math.round(t.margin * 100)}%</div><div className="mt-1 text-sm text-ink2">after fees and stock cost</div></div>
-        <div className="rounded-2xl border border-line bg-white p-5"><div className="text-sm font-semibold text-ink2">Average per item</div><div className={`mt-1 text-4xl font-extrabold tabular-nums ${t.avgItem && t.avgItem < s.breakEven ? 'text-red' : ''}`}>{gbp(t.avgItem)}</div><div className="mt-1 text-sm text-ink2">break-even {gbp(s.breakEven)} · last 15 min {t.last15Avg ? gbp(t.last15Avg) : '—'}</div></div>
+        <div className="rounded-2xl border border-line bg-white p-5"><div className="text-sm font-semibold text-ink2">Average per item</div><div className={`mt-1 text-4xl font-extrabold tabular-nums ${t.avgItem && t.avgItem < s.breakEven ? 'text-red' : ''}`}>{gbp(t.avgItem)}</div><div className="mt-1 text-sm text-ink2">{d.costing?.exactShare > 0.3 ? 'break-even varies by item' : `break-even ${gbp(s.breakEven)}`} · last 15 min {t.last15Avg ? gbp(t.last15Avg) : '—'}</div></div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -70,7 +71,7 @@ export function LiveBoard({ initial }: { initial: any }) {
       </div>
       {d.prompts?.length > 0 && <div className="space-y-2">{d.prompts.map((p: any, i: number) => (
         <p key={i} className={`rounded-xl p-3 text-[15px] font-semibold ${p.tone === 'go' ? 'bg-[#e3f1e8] text-good' : p.tone === 'warn' ? 'bg-[#fbefcf] text-[#7a5600]' : 'bg-white border border-line text-ink2'}`}>{p.text}</p>))}</div>}
-      {t.under > 0 && <p className="rounded-xl bg-[#fbefcf] p-3 text-[15px] font-semibold text-[#7a5600]">{t.under} sale{t.under === 1 ? '' : 's'} went under break-even ({gbp(s.breakEven)} an item). Raise the starting price or hold the next lots.</p>}
+      {t.under > 0 && <p className="rounded-xl bg-[#fbefcf] p-3 text-[15px] font-semibold text-[#7a5600]">{t.under} sale{t.under === 1 ? '' : 's'} went under {d.costing?.exactShare > 0.3 ? 'their own item’s break-even' : `break-even (${gbp(s.breakEven)} an item)`}. They’re highlighted below: raise the starting price on lots like these.</p>}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
         <section className="rounded-2xl border border-line bg-white p-5">
@@ -79,15 +80,23 @@ export function LiveBoard({ initial }: { initial: any }) {
             <div className="overflow-x-auto"><table className="t"><thead><tr><th>Time</th><th>Buyer</th><th>What</th><th className="r">Price</th><th className="r">Fees</th><th className="r">Stock</th><th className="r">Profit</th></tr></thead><tbody>
               {d.feed.map((r: any) => <tr key={r.id} className={!r.live ? 'opacity-40 line-through' : r.under ? 'bg-[#fdf6e0]' : ''}>
                 <td className="tabular-nums">{time(r.at)}</td><td>{r.buyer || '—'}</td><td className="max-w-[220px] truncate">{r.title || '—'}{r.items > 1 ? ` ×${r.items}` : ''}</td>
-                <td className="r">{gbp(r.gross)}</td><td className="r text-ink2">{gbp(-r.fees)}</td><td className="r text-ink2">{gbp(-r.cost)}</td><td className={`r font-bold ${r.profit < 0 ? 'text-red' : 'text-good'}`}>{gbp(r.profit)}</td></tr>)}
+                <td className="r">{gbp(r.gross)}</td><td className="r text-ink2">{gbp(-r.fees)}</td><td className="r text-ink2" title={r.costedBy}>{gbp(-r.cost)}</td><td className={`r font-bold ${r.profit < 0 ? 'text-red' : 'text-good'}`}>{gbp(r.profit)}</td></tr>)}
             </tbody></table></div>)}
         </section>
         <section className="space-y-3 rounded-2xl border border-line bg-white p-5 text-[14px]">
           <h2 className="text-lg font-extrabold">Breakdown</h2>
           <div className="flex justify-between"><span>Sales</span><b>{gbp(t.gross)}</b></div>
           <div className="flex justify-between"><span>TikTok fees ({s.feePct}%)</span><span>{gbp(-t.fees)}</span></div>
-          <div className="flex justify-between"><span>Stock ({gbp(s.cpu)} an item)</span><span>{gbp(-t.cost)}</span></div>
+          <div className="flex justify-between"><span>Stock{d.costing?.exactShare >= 0.99 ? ' (per item)' : s.cpu ? ` (default ${gbp(s.cpu)})` : ''}</span><span>{gbp(-t.cost)}</span></div>
           <div className="flex justify-between border-t border-line pt-2 text-base"><b>Profit</b><b className={t.profit < 0 ? 'text-red' : 'text-good'}>{gbp(t.profit)}</b></div>
+          {d.costing && <div className={`rounded-lg p-2 text-[13px] ${d.costing.exactShare >= 0.8 || !d.costing.total ? 'bg-paper text-ink2' : 'bg-[#fbefcf] text-[#7a5600]'}`}>
+            <b>{Math.round(d.costing.exactShare * 100)}% of items costed exactly</b>{d.costing.bySource.length > 0 && <> ({d.costing.bySource.map((b: any) => `${b.items} by ${b.source}`).join(', ')})</>}.{d.costing.missing > 0 && <> {d.costing.missing} have no cost: add lot ranges or item costs.</>}
+          </div>}
+          <div className="border-t border-line pt-2">
+            <div className="text-[13px] font-bold">Lot ranges for this live</div>
+            {d.lots?.length > 0 && <ul className="mt-1 space-y-1 text-[13px]">{d.lots.map((l: any) => <li key={l.id} className="flex justify-between gap-2"><span>Lots {l.from}–{l.to} {l.label && <span className="text-ink2">· {l.label}</span>}</span><span>{gbp(l.cost)} <form action={deleteLots.bind(null, l.id)} className="inline"><button className="text-taupe">×</button></form></span></li>)}</ul>}
+            <form action={addLots} className="mt-2 flex gap-2"><input name="lots" placeholder="151-300 9.00 Tommy polos" className="min-w-0 flex-1 text-[13px]" /><button className="rounded-lg bg-ink px-3 text-[13px] font-bold text-white">Add</button></form>
+          </div>
           <div className="pt-2 text-[13px] text-ink2">Last 15 min: {t.last15Items} items. {t.cancelled > 0 ? `${t.cancelled} cancelled or unpaid (not counted).` : ''} Fees are estimated until TikTok settles; postage nets out because buyers pay it.</div>
         </section>
       </div>

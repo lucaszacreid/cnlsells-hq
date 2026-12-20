@@ -79,11 +79,12 @@ async function upsertOrder(o: any) {
   // TikTok tags orders placed in a LIVE room; the field name varies by API version, so check the likely ones
   const roomOf = (x: any) => x?.live_room_id || x?.live_id || x?.room_id || x?.content_id;
   const isLive = !!(roomOf(o) || lines.some((l: any) => roomOf(l)) || /live/i.test(String(o.order_type || o.source || '')));
-  await db()`insert into live_orders (order_id, session_id, created_at, status, buyer, items, title, subtotal_pence, shipping_pence, seller_discount_pence, total_pence, is_live)
-    values (${String(o.id)}, ${sess?.id ?? null}, ${created}, ${o.status || ''}, ${o.buyer_nickname || o.user_id || ''}, ${lines.length || 1}, ${title}, ${isLive},
+  const items = lines.map((l: any) => ({ sku: l.seller_sku || '', skuId: String(l.sku_id || ''), name: l.sku_name || l.product_name || '', qty: Number(l.quantity) || 1, price: pence(l.sale_price ?? l.original_price) }));
+  await db()`insert into live_orders (order_id, session_id, created_at, status, buyer, items, title, subtotal_pence, shipping_pence, seller_discount_pence, total_pence, is_live, lines, platform)
+    values (${String(o.id)}, ${sess?.id ?? null}, ${created}, ${o.status || ''}, ${o.buyer_nickname || o.user_id || ''}, ${items.reduce((a: number, l: any) => a + l.qty, 0) || 1}, ${title}, ${isLive}, ${db().json(items as any)}, 'tiktok',
       ${pence(pay.sub_total)}, ${pence(pay.shipping_fee)}, ${pence(pay.seller_discount)}, ${pence(pay.total_amount)})
     on conflict (order_id) do update set status = excluded.status, items = excluded.items, title = excluded.title, subtotal_pence = excluded.subtotal_pence,
-      shipping_pence = excluded.shipping_pence, seller_discount_pence = excluded.seller_discount_pence, total_pence = excluded.total_pence, is_live = live_orders.is_live or excluded.is_live, updated_at = now()`;
+      shipping_pence = excluded.shipping_pence, seller_discount_pence = excluded.seller_discount_pence, total_pence = excluded.total_pence, is_live = live_orders.is_live or excluded.is_live, lines = excluded.lines, updated_at = now()`;
   if (!sess) await autoStart(created, isLive);
 }
 
