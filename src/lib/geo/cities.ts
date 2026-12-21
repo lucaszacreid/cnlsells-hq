@@ -1,0 +1,21 @@
+/** UK cities and big towns for the "crossed off" checklist on the customer map. [name, lat, lon, nation] */
+export const CITIES: [string, number, number, 'S' | 'E' | 'W' | 'N'][] = [
+  ['London', 51.507, -0.128, 'E'], ['Birmingham', 52.486, -1.89, 'E'], ['Manchester', 53.481, -2.242, 'E'], ['Glasgow', 55.864, -4.252, 'S'],
+  ['Liverpool', 53.408, -2.991, 'E'], ['Leeds', 53.801, -1.549, 'E'], ['Sheffield', 53.381, -1.47, 'E'], ['Edinburgh', 55.953, -3.188, 'S'],
+  ['Bristol', 51.454, -2.588, 'E'], ['Cardiff', 51.481, -3.179, 'W'], ['Belfast', 54.597, -5.93, 'N'], ['Leicester', 52.637, -1.14, 'E'],
+  ['Nottingham', 52.954, -1.158, 'E'], ['Newcastle', 54.978, -1.618, 'E'], ['Coventry', 52.408, -1.511, 'E'], ['Bradford', 53.796, -1.759, 'E'],
+  ['Stoke-on-Trent', 53.003, -2.18, 'E'], ['Wolverhampton', 52.587, -2.129, 'E'], ['Plymouth', 50.375, -4.143, 'E'], ['Southampton', 50.904, -1.404, 'E'],
+  ['Reading', 51.454, -0.978, 'E'], ['Derby', 52.922, -1.476, 'E'], ['Aberdeen', 57.149, -2.094, 'S'], ['Dundee', 56.462, -2.971, 'S'],
+  ['Swansea', 51.621, -3.944, 'W'], ['Portsmouth', 50.82, -1.088, 'E'], ['Hull', 53.745, -0.337, 'E'], ['Brighton', 50.823, -0.137, 'E'],
+  ['Milton Keynes', 52.04, -0.759, 'E'], ['Northampton', 52.24, -0.902, 'E'], ['Luton', 51.88, -0.417, 'E'], ['Norwich', 52.63, 1.297, 'E'],
+  ['Sunderland', 54.906, -1.381, 'E'], ['Preston', 53.763, -2.703, 'E'], ['Bournemouth', 50.72, -1.88, 'E'], ['Swindon', 51.558, -1.782, 'E'],
+  ['Middlesbrough', 54.574, -1.235, 'E'], ['Blackpool', 53.817, -3.036, 'E'], ['Bolton', 53.578, -2.429, 'E'], ['Ipswich', 52.059, 1.155, 'E'],
+  ['Peterborough', 52.573, -0.249, 'E'], ['York', 53.96, -1.087, 'E'], ['Oxford', 51.752, -1.258, 'E'], ['Cambridge', 52.205, 0.122, 'E'],
+  ['Exeter', 50.726, -3.527, 'E'], ['Gloucester', 51.864, -2.244, 'E'], ['Lincoln', 53.234, -0.538, 'E'], ['Chester', 53.193, -2.893, 'E'],
+  ['Carlisle', 54.892, -2.932, 'E'], ['Inverness', 57.478, -4.224, 'S'], ['Stirling', 56.117, -3.937, 'S'], ['Perth', 56.396, -3.437, 'S'],
+  ['Newport', 51.588, -2.998, 'W'], ['Wrexham', 53.046, -2.993, 'W'], ['Derry', 54.997, -7.309, 'N'], ['Lisburn', 54.516, -6.058, 'N'],
+  ['Huddersfield', 53.645, -1.785, 'E'], ['Wakefield', 53.683, -1.499, 'E'], ['Doncaster', 53.523, -1.128, 'E'], ['Worcester', 52.192, -2.22, 'E'],
+  ['Canterbury', 51.28, 1.08, 'E'], ['Maidstone', 51.272, 0.529, 'E'], ['Colchester', 51.889, 0.903, 'E'], ['Chelmsford', 51.736, 0.469, 'E'],
+  ['Bath', 51.381, -2.359, 'E'], ['Lancaster', 54.047, -2.801, 'E'], ['Durham', 54.776, -1.576, 'E'], ['Salisbury', 51.069, -1.795, 'E'],
+  ['Truro', 50.263, -5.051, 'E'], ['Paisley', 55.846, -4.423, 'S'], ['East Kilbride', 55.764, -4.177, 'S'], ['Ayr', 55.458, -4.629, 'S'],
+];

@@ -248,6 +248,10 @@ create table if not exists overlay_state (
   tip_regular text default 'Bids in the last seconds add time, so there''s always a chance to come back in.',
   mode_changed_at timestamptz default now(), updated_at timestamptz default now());
 insert into overlay_state (id) values (1) on conflict (id) do nothing;
+create table if not exists customer_areas (outcode text primary key, orders int not null default 0, items int not null default 0, sales_pence bigint not null default 0, first_date date);
+alter table settings add column if not exists areas_until timestamptz;
+alter table settings add column if not exists areas_note text default '';
+alter table live_orders add column if not exists outcode text;
 alter table overlay_state add column if not exists brand_id int;
 alter table overlay_state add column if not exists size_run text default '';
 alter table overlay_state add column if not exists item_label text default '';

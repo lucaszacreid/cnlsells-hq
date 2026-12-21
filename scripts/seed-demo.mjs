@@ -11,7 +11,24 @@ const iso = (d) => d.toISOString().slice(0, 10);
 const addDays = (d, n) => { const x = new Date(d); x.setUTCDate(x.getUTCDate() + n); return x; };
 const p = (pounds) => Math.round(pounds * 100);
 
+async function seedAreas(sql) {
+  const [{ c }] = await sql`select count(*)::int c from customer_areas`;
+  if (c > 0) return;
+  const fs = await import('fs');
+  const geo = JSON.parse(fs.readFileSync(new URL('../src/lib/geo/uk-outcodes.json', import.meta.url)));
+  const today = new Date();
+  for (const [pc, g] of Object.entries(geo)) {
+    const pop = g[3] || 0; if (!pop) continue;
+    const chance = /^(LN|ME|CH|CB|OX|EX|IV|LL|SR|YO|BA|TR|DH)\d/.test(pc) ? 0.04 : Math.min(0.85, 0.06 + pop / 70000); if (rnd() > chance) continue;
+    const orders = Math.max(1, Math.round((pop / 1800) * (0.4 + rnd() * 1.6) * (/^(M|G|B|L|LS|BT|CF|NE|PA)\d/.test(pc) ? 2.2 : 1)));
+    const first = new Date(today.getTime() - Math.round(20 + rnd() * 320) * 864e5).toISOString().slice(0, 10);
+    await sql`insert into customer_areas (outcode, orders, items, sales_pence, first_date) values (${pc}, ${orders}, ${Math.round(orders * 1.3)}, ${orders * (900 + Math.round(rnd() * 800))}, ${first})`;
+  }
+  await sql`update settings set areas_until = now(), areas_note = 'Made-up demo data' where id = 1`;
+}
+
 export async function seedDemo(sql) {
+  await seedAreas(sql);
   const [{ n }] = await sql`select count(*)::int n from users`;
   if (n > 0) {
     // keep demo LIVE stats believable (older seeds had too few views for their likes and comments)

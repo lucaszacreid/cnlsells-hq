@@ -9,6 +9,8 @@ import { addDays, addMonths, daysBetween, fmtDate, fmtMonth, monthEnd, monthStar
 import { Card, Field, Badge } from '@/components/ui';
 import { Submit } from '@/components/client';
 import { AovChart } from '@/components/Charts';
+import { CustomerGlobe } from '@/components/CustomerGlobe';
+import { customerMap } from '@/lib/customerMap';
 
 export const dynamic = 'force-dynamic';
 
@@ -148,6 +150,7 @@ export default async function Numbers({ searchParams }: { searchParams: Promise<
           </div>
         </div>
       </section>
+      <CustomerGlobe {...(await customerMap())} />
 
       <section className="mt-8 overflow-hidden rounded-3xl border-2 border-ink bg-white">
         <div className="grid gap-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
