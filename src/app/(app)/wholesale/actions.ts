@@ -266,7 +266,10 @@ export async function createInvoice(f: FormData) {
   const units = lines.reduce((a, l) => a + l.qty, 0), total = lines.reduce((a, l) => a + l.qty * l.unit, 0);
   const description = lines.length === 1 ? lines[0].description : `${lines[0].description} + ${lines.length - 1} more`;
   const token = randomBytes(9).toString('base64url');
+  const depPct = Number(f.get('deposit_pct')) || 0, depAmt = toPence(f.get('deposit_amount'));
+  const deposit = Math.max(0, Math.min(total, depAmt || Math.round(total * Math.min(100, depPct) / 100)));
   const [deal] = await sql`insert into wholesale_deals ${sql({ customer_id: customerId, date, invoice_no: g('invoice_no'), description, units, total_pence: total,
+    deposit_pence: deposit, deposit_due: deposit ? (g('deposit_due') || date) : null, expected_date: g('expected_date') || null,
     due_date: g('due_date') || null, notes: g('notes'), status: 'agreed', stage: 'agreed', deal_type: f.get('deal_type') === 'broker' ? 'broker' : 'stock',
     supplier: g('supplier'), stage_dates: sql.json({ agreed: date }) as any, track_token: token })} returning id`;
   if (!g('invoice_no')) await sql`update wholesale_deals set invoice_no = ${'BB-' + date.slice(0, 4) + '-' + String(deal.id).padStart(4, '0')} where id = ${deal.id}`;
@@ -274,4 +277,18 @@ export async function createInvoice(f: FormData) {
   if (g('supplier')) await sql`insert into suppliers (name) values (${g('supplier')}) on conflict (name) do nothing`;
   revalidatePath('/', 'layout');
   redirect(`/wholesale/${deal.id}/invoice?new=1`);
+}
+
+export async function setDeposit(id: number, f: FormData) {
+  await requireUser('owner');
+  const sql = db();
+  const [d] = await sql`select total_pence, credit_used_pence from wholesale_deals where id = ${id}`;
+  if (!d) return;
+  const net = Number(d.total_pence) - Number(d.credit_used_pence);
+  const pct = Number(f.get('deposit_pct')) || 0, amt = toPence(f.get('deposit_amount'));
+  const deposit = f.get('clear') ? 0 : Math.max(0, Math.min(net, amt || Math.round(net * Math.min(100, pct) / 100)));
+  const g = (k: string) => String(f.get(k) || '').trim();
+  await sql`update wholesale_deals set deposit_pence = ${deposit}, deposit_due = ${deposit ? g('deposit_due') || null : null},
+    due_date = ${g('due_date') || null}, expected_date = coalesce(${g('expected_date') || null}::date, expected_date) where id = ${id}`;
+  revalidatePath('/', 'layout');
 }

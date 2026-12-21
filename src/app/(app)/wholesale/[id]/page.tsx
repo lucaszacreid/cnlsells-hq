@@ -1,3 +1,4 @@
+import { schedule, nowDueLine } from '@/lib/deposit';
 import { SITE } from '@/lib/brand';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -12,7 +13,7 @@ import { Files } from '@/components/Files';
 import { DealEditForm } from '@/components/DealForm';
 import { payBadge } from '@/components/WholesaleBits';
 import { setDealType, updateDeal, deleteDeal, setDealStatus, addDealPayment, deleteDealPayment, addDealStock, removeDealStock, applyCredit, rewardReferrer,
-  setStage, addDealNote, deleteDealEvent, saveSourcing, addDealCost, markCostPaid, deleteDealCost, shareTracker, addDealLine, deleteDealLine } from '../actions';
+  setStage, addDealNote, deleteDealEvent, saveSourcing, addDealCost, markCostPaid, deleteDealCost, shareTracker, addDealLine, deleteDealLine , setDeposit } from '../actions';
 import { STAGES, stageIndex, stageLabel, nextStage } from '@/lib/dealStages';
 import { CopyLink } from '@/components/client';
 
@@ -143,6 +144,18 @@ export default async function DealPage({ params, searchParams }: { params: Promi
               <Submit variant="light">Add line</Submit>
             </form>
           </Card>
+          <Card title="Pre-order deposit">{(() => { const sc = schedule(d as any); const dd2: any = d; return <>
+            {sc ? <p className="mb-3 text-[14px]"><b>{gbp(sc.deposit)}</b> deposit ({sc.pct}%) {sc.depositOwed ? <span className="font-bold text-red">unpaid</span> : <span className="font-bold text-good">paid ✓</span>} · balance <b>{gbp(sc.balance)}</b> {sc.balanceDue ? `by ${fmtDate(sc.balanceDue)}` : 'before dispatch'}. <span className="text-ink2">{nowDueLine(sc)}.</span></p>
+              : <p className="mb-3 text-[14px] text-ink2">Not a pre-order. Add a deposit and the invoice shows a deposit owed now and the balance owed later.</p>}
+            <form action={setDeposit.bind(null, id)} className="grid gap-3 sm:grid-cols-2">
+              <Field label="Deposit %"><input name="deposit_pct" inputMode="decimal" defaultValue={sc ? sc.pct : ''} /></Field>
+              <Field label="or deposit £"><input name="deposit_amount" inputMode="decimal" placeholder="overrides %" /></Field>
+              <Field label="Deposit due"><input type="date" name="deposit_due" defaultValue={dd2.deposit_due ?? today()} /></Field>
+              <Field label="Balance due"><input type="date" name="due_date" defaultValue={dd2.due_date ?? ''} /></Field>
+              <Field label="Stock expected" className="sm:col-span-2"><input type="date" name="expected_date" defaultValue={dd2.expected_date ?? ''} /></Field>
+              <div className="flex gap-3 sm:col-span-2"><Submit variant="light">Save deposit</Submit>{sc && <button name="clear" value="1" className="text-[13px] font-bold underline">Remove deposit</button>}</div>
+            </form></>; })()}
+          </Card>
           <Card title="Deal details"><DealEditForm action={updateDeal.bind(null, id)} d={d} /></Card>
           <Card title={(d as any).deal_type === 'broker' ? 'Pre-order stock brokered' : 'Stock it came from'} actions={<form action={setDealType.bind(null, id, (d as any).deal_type === 'broker' ? 'stock' : 'broker')}><button className="text-[13px] font-bold underline">{(d as any).deal_type === 'broker' ? 'Not brokered' : 'Mark as brokered'}</button></form>}>
             <p className="mb-3 text-sm text-ink2">Link the batches you sold from. Their units come off your stock and their cost becomes this deal's stock cost{d.cost_pence != null && ' (the stock cost typed in the details overrides this)'}.</p>
@@ -167,7 +180,7 @@ export default async function DealPage({ params, searchParams }: { params: Promi
               <li key={p.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm"><span>{fmtDate(p.date)} · {p.method} <span className="text-taupe">{p.note}</span></span>
                 <span className="flex items-center gap-2 font-bold num">{gbp(p.amount_pence)}<ConfirmDelete label="×" message="Remove this payment?" action={deleteDealPayment.bind(null, p.id)} /></span></li>))}</ul>}
             {d.owed > 0 ? <form action={addDealPayment.bind(null, id)} className="grid gap-3 sm:grid-cols-2">
-              <Field label="Amount £"><input name="amount" inputMode="decimal" defaultValue={pounds(d.owed)} required /></Field>
+              <Field label="Amount £"><input name="amount" inputMode="decimal" defaultValue={pounds(schedule(d as any)?.nowDue?.amount ?? d.owed)} required /></Field>
               <Field label="Date"><input type="date" name="date" defaultValue={today()} /></Field>
               <Field label="Method"><select name="method"><option>Bank</option><option>Cash</option><option>Card</option><option>Other</option></select></Field>
               <Field label="Note"><input name="note" /></Field>

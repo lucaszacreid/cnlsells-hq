@@ -172,6 +172,8 @@ alter table wholesale_deals add column if not exists supplier text default '';
 alter table wholesale_deals add column if not exists supplier_cpu_pence bigint;
 alter table wholesale_deals add column if not exists expected_date date;
 alter table wholesale_deals add column if not exists track_token text unique;
+alter table wholesale_deals add column if not exists deposit_pence bigint not null default 0;
+alter table wholesale_deals add column if not exists deposit_due date;
 alter table wholesale_deals add column if not exists stage_dates jsonb not null default '{}'::jsonb;
 update wholesale_deals set stage = case when status = 'cancelled' then 'cancelled' when status = 'delivered' then 'delivered' else stage end where stage = 'agreed';
 create table if not exists deal_costs (

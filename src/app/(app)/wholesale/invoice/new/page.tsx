@@ -34,7 +34,7 @@ export default async function NewInvoice({ searchParams }: { searchParams: Promi
         <Card title="Invoice details">
           <div className="grid gap-4 sm:grid-cols-4">
             <Field label="Invoice date"><input type="date" name="date" defaultValue={t} /></Field>
-            <Field label="Payment due"><input type="date" name="due_date" defaultValue={addDays(t, Number(s.invoice_terms_days) || 14)} /></Field>
+            <Field label="Payment due (pre-order: balance due)"><input type="date" name="due_date" defaultValue={addDays(t, Number(s.invoice_terms_days) || 14)} /></Field>
             <Field label="Invoice number (blank = automatic)"><input name="invoice_no" placeholder="BB-…" /></Field>
             <Field label="Type"><select name="deal_type"><option value="stock">From our stock</option><option value="broker">Brokered (bought in for them)</option></select></Field>
             <Field label="Supplier (private, not on the invoice)" className="sm:col-span-2"><input name="supplier" list="sup" placeholder="e.g. J & N Herz Ltd" /><datalist id="sup">{suppliers.map(n => <option key={n} value={n} />)}</datalist></Field>
@@ -42,6 +42,16 @@ export default async function NewInvoice({ searchParams }: { searchParams: Promi
           </div>
         </Card>
         <Card title="What they're buying"><InvoiceLines /></Card>
+        <Card title="Pre-order deposit (optional)">
+          <p className="mb-4 text-[14px] text-ink2">For stock you're ordering in for them. The invoice then shows a <b>deposit owed now</b> and the <b>balance owed by</b> the payment due date above. Leave blank for a normal invoice.</p>
+          <div className="grid gap-4 sm:grid-cols-4">
+            <Field label="Deposit %"><input name="deposit_pct" inputMode="decimal" placeholder="e.g. 25" /></Field>
+            <Field label="or deposit £"><input name="deposit_amount" inputMode="decimal" placeholder="e.g. 500" /></Field>
+            <Field label="Deposit due"><input type="date" name="deposit_due" defaultValue={t} /></Field>
+            <Field label="Stock expected (estimate)"><input type="date" name="expected_date" /></Field>
+          </div>
+          <p className="mt-3 text-[13px] text-taupe">Keep the deposit in line with what you're committing to your supplier for their order. A deposit that's much bigger than your real exposure is harder to keep if they back out (see the Conditions of Sale, section 5).</p>
+        </Card>
         <div className="flex justify-end"><Submit>Create invoice</Submit></div>
       </form>
     </>

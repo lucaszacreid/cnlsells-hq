@@ -12,6 +12,8 @@ export const dynamic = 'force-dynamic';
 export const metadata = { robots: { index: false } };
 
 // Buyer-facing order tracker: no login, no costs or profit shown.
+import { schedule, nowDueLine } from '@/lib/deposit';
+
 export default async function Track({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   if (!/^[A-Za-z0-9_-]{8,}$/.test(token)) notFound();
@@ -24,6 +26,7 @@ export default async function Track({ params }: { params: Promise<{ token: strin
   const lines = await sql`select description, qty, unit_pence from deal_lines where deal_id = ${d.id} order by id`;
   const stage = d.stage as string, si = stageIndex(stage), dates: Record<string, string> = d.stage_dates || {};
   const net = Number(d.total_pence) - Number(d.credit_used_pence), paid = Number(d.paid), owed = Math.max(0, net - paid);
+  const sch = schedule({ ...d, net, paid });
   return (
     <main className="min-h-screen bg-paper px-4 py-8">
       <div className="mx-auto max-w-2xl">
@@ -49,6 +52,13 @@ export default async function Track({ params }: { params: Promise<{ token: strin
             <div><div className="text-taupe">Balance</div><div className={`font-extrabold ${owed ? 'text-red' : 'text-good'}`}>{gbp(owed)}</div></div>
           </div>
         </section>
+        {sch && <section className="mt-4 rounded-3xl bg-white p-6 shadow-sm">
+          <h2 className="font-extrabold">Pre-order payments</h2>
+          <ul className="mt-3 divide-y divide-line text-[15px]">
+            <li className="flex items-center justify-between gap-3 py-2"><span><b>Deposit ({sch.pct}%)</b>, owed now{sch.depositDue ? `, due ${fmtDate(sch.depositDue)}` : ''}</span><span className="text-right"><b>{gbp(sch.deposit)}</b><br /><span className={`text-[12px] font-bold ${sch.depositOwed ? 'text-red' : 'text-good'}`}>{sch.depositOwed ? 'Unpaid' : 'Paid ✓'}</span></span></li>
+            <li className="flex items-center justify-between gap-3 py-2"><span><b>Balance</b>, owed {sch.balanceDue ? `by ${fmtDate(sch.balanceDue)}` : 'before dispatch'}</span><span className="text-right"><b>{gbp(sch.balance)}</b><br /><span className={`text-[12px] font-bold ${sch.balanceOwed ? 'text-taupe' : 'text-good'}`}>{sch.balanceOwed ? (sch.balanceOwed < sch.balance ? `${gbp(sch.balanceOwed)} left` : 'Not paid yet') : 'Paid ✓'}</span></span></li>
+          </ul>
+        </section>}
         {lines.length > 0 && <section className="mt-4 rounded-3xl bg-white p-6 shadow-sm">
           <h2 className="font-extrabold">Invoice {d.invoice_no}</h2>
           <div className="text-[13px] text-taupe">Dated {fmtDate(d.date)}{d.due_date ? ` · due ${fmtDate(d.due_date)}` : ''}</div>
@@ -61,8 +71,8 @@ export default async function Track({ params }: { params: Promise<{ token: strin
         </section>}
         {owed > 0 && stage !== 'cancelled' && s.pay_account_no && <section className="mt-4 rounded-3xl bg-white p-6 shadow-sm">
           <h2 className="font-extrabold">How to pay</h2>
-          <p className="mt-1 text-[15px]">Bank transfer of <b>{gbp(owed)}</b> to <b>{s.pay_account_name || s.legal_name}</b> · Sort code <b>{s.pay_sort_code}</b> · Account <b>{s.pay_account_no}</b> · Reference <b>{d.invoice_no}</b></p>
-          <p className="mt-1 text-[13px] text-taupe">Payment is due in full before goods are dispatched or collected.</p>
+          <p className="mt-1 text-[15px]">Bank transfer of <b>{gbp(sch?.nowDue ? sch.nowDue.amount : owed)}</b>{sch?.nowDue ? ` (${sch.nowDue.what.toLowerCase()})` : ''} to <b>{s.pay_account_name || s.legal_name}</b> · Sort code <b>{s.pay_sort_code}</b> · Account <b>{s.pay_account_no}</b> · Reference <b>{d.invoice_no}</b></p>
+          <p className="mt-1 text-[13px] text-taupe">{sch ? `${nowDueLine(sch)}. The balance must be paid before goods are dispatched or collected.` : 'Payment is due in full before goods are dispatched or collected.'}</p>
         </section>}
         {events.some((e: any) => e.note) && <section className="mt-4 rounded-3xl bg-white p-6 shadow-sm">
           <h2 className="font-extrabold">Updates</h2>
