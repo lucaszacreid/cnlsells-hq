@@ -15,8 +15,11 @@ export async function overlayFeed(since: Date) {
     where lo.created_at > ${since} and s.ended_at is null and upper(lo.status) not in ('CANCELLED','CANCEL') order by lo.created_at asc limit 30`;
   const counts = await db()`select buyer, sum(items)::int n from live_orders lo join live_sessions s on s.id = lo.session_id where s.ended_at is null and upper(lo.status) not in ('CANCELLED','CANCEL') and buyer <> '' group by buyer`;
   const total = new Map(counts.map((c: any) => [c.buyer, c.n]));
+  const [br] = o.brand_id ? await db()`select id, name, (logo <> '') has_logo, extract(epoch from created_at)::bigint v from overlay_brands where id = ${o.brand_id}` : [];
   return {
-    state: { sizes: o.sizes, mode: o.auction_mode, modeChangedAt: new Date(o.mode_changed_at).toISOString(), countdownUntil: o.countdown_until ? new Date(o.countdown_until).toISOString() : null,
+    state: { brand: br ? { id: br.id, name: br.name, logo: br.has_logo ? `/api/overlay/${o.token}/logo/${br.id}?v=${br.v}` : null } : null,
+      sizeRun: String(o.size_run || '').split(',').map((x: string) => x.trim()).filter(Boolean), itemLabel: o.item_label || '',
+      sizes: o.sizes, mode: o.auction_mode, modeChangedAt: new Date(o.mode_changed_at).toISOString(), countdownUntil: o.countdown_until ? new Date(o.countdown_until).toISOString() : null,
       countdownLabel: o.countdown_label, tipsOn: o.tips_on, popupsOn: o.popups_on, tips: { custom: o.tip_custom, sudden: o.tip_sudden, regular: o.tip_regular } },
     events: orders.map((r: any) => {
       const lot = lotNumber(r.title);
@@ -28,5 +31,7 @@ export async function overlayFeed(since: Date) {
 
 export async function overlayControls() {
   const o = await overlayState();
-  return o ? { token: o.token, sizes: o.sizes, mode: o.auction_mode, countdownUntil: o.countdown_until ? new Date(o.countdown_until).toISOString() : null, popupsOn: o.popups_on, tipsOn: o.tips_on } : null;
+  const brands = await db()`select id, name, (logo <> '') has_logo, extract(epoch from created_at)::bigint v from overlay_brands order by name`;
+  return o ? { token: o.token, brandId: o.brand_id, sizeRun: String(o.size_run || ''), itemLabel: o.item_label || '',
+    brands: brands.map((b: any) => ({ id: b.id, name: b.name, logo: b.has_logo ? `/api/overlay/${o.token}/logo/${b.id}?v=${b.v}` : null })), sizes: o.sizes, mode: o.auction_mode, countdownUntil: o.countdown_until ? new Date(o.countdown_until).toISOString() : null, popupsOn: o.popups_on, tipsOn: o.tips_on } : null;
 }

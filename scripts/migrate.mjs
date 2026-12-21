@@ -246,6 +246,10 @@ create table if not exists overlay_state (
   tip_regular text default 'Bids in the last seconds add time, so there''s always a chance to come back in.',
   mode_changed_at timestamptz default now(), updated_at timestamptz default now());
 insert into overlay_state (id) values (1) on conflict (id) do nothing;
+alter table overlay_state add column if not exists brand_id int;
+alter table overlay_state add column if not exists size_run text default '';
+alter table overlay_state add column if not exists item_label text default '';
+create table if not exists overlay_brands (id serial primary key, name text not null, logo text not null default '', logo_type text default 'image/png', created_at timestamptz default now());
 alter table settings add column if not exists platform_fees jsonb default '{}'::jsonb;
 alter table live_sessions add column if not exists auto boolean default false;
 alter table streams add column if not exists bundles int default 0;

@@ -15,6 +15,7 @@ import { startSession, discardSession } from '@/lib/liveActions';
 import { overlayState, overlayControls } from '@/lib/overlay';
 import { saveBannerTexts, newBannerLink } from '@/lib/overlayActions';
 import { CopyLink } from '@/components/client';
+import { BrandManager } from '@/components/BrandManager';
 
 export const dynamic = 'force-dynamic';
 
@@ -84,6 +85,7 @@ async function BannerSetup() {
   const o = await overlayState();
   if (!o) return null;
   const screen = `${SITE}/overlay/${o.token}`, overlay = `${screen}?look=overlay`;
+  const ctl = await overlayControls();
   return (
     <Card title="Stream banner for viewers" actions={<a href={`/overlay/${o.token}?demo=1`} target="_blank" className="text-[13px] font-bold underline">Preview with pretend sales</a>}>
       <div className="grid gap-6 lg:grid-cols-2">
@@ -100,6 +102,7 @@ async function BannerSetup() {
           <Submit variant="light">Save wording</Submit>
         </form>
       </div>
+      <div className="mt-5 border-t border-line pt-4"><h3 className="mb-1 font-extrabold">Brands for the banner</h3><p className="mb-3 text-[13px] text-ink2">Save each brand's logo once. During a live, tap the brand and the sizes you've got; the banner shows the logo and the size run, never quantities.</p><BrandManager brands={ctl?.brands || []} /></div>
     </Card>
   );
 }

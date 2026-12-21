@@ -1,10 +1,18 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { setSizes, setMode, startCountdown, toggleBanner } from '@/lib/overlayActions';
+import { setMode, startCountdown, toggleBanner, setLineup } from '@/lib/overlayActions';
+
+const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', 'One size'];
 
 /** Stream banner controls, shown on the mini screen and the live screen. */
 export function BannerControls({ o, dark = false }: { o: any; dark?: boolean }) {
-  const [sizes, setS] = useState(o?.sizes || '');
+  const [brand, setBrand] = useState<number | null>(o?.brandId ?? null);
+  const [run, setRun] = useState<string[]>(String(o?.sizeRun || '').split(',').filter(Boolean));
+  const [label, setLabel] = useState(o?.itemLabel || '');
+  const [extra, setExtra] = useState('');
+  const [sent, setSent] = useState(false);
+  const toggle = (z: string) => { setSent(false); setRun(r => r.includes(z) ? r.filter(x => x !== z) : [...r, z].sort((a, b) => order(a) - order(b))); };
+  const order = (z: string) => { const i = SIZES.indexOf(z); return i < 0 ? 100 + (parseFloat(z.replace(/\D+/g, '')) || 0) : i; };
   const [open, setOpen] = useState(true);
   const [now, setNow] = useState(0);
   useEffect(() => { setNow(Date.now()); const t = setInterval(() => setNow(Date.now()), 15000); return () => clearInterval(t); }, [o?.countdownUntil]);
@@ -27,10 +35,23 @@ export function BannerControls({ o, dark = false }: { o: any; dark?: boolean }) 
           <button type="button" onClick={() => setMode('regular')} className={`min-h-[40px] rounded-lg font-bold ${o.mode !== 'sudden' ? on : btn}`}>Regular</button>
           <button type="button" onClick={() => setMode('sudden')} className={`min-h-[40px] rounded-lg font-bold ${o.mode === 'sudden' ? 'bg-[#e0352b] text-white' : btn}`}>⚡ Sudden death</button>
         </div>
-        <form onSubmit={e => { e.preventDefault(); setSizes(sizes); }} className="flex gap-2">
-          <input value={sizes} onChange={e => setS(e.target.value)} placeholder="Now: Tommy polos · S 4 · M 10 · L 6" className={`min-w-0 flex-1 text-[13px] ${dark ? 'border-white/20 bg-white/10 text-white placeholder:text-white/40' : ''}`} />
-          <button className={`rounded-lg px-3 font-bold ${on}`}>Show</button>
-        </form>
+        <div className="space-y-2">
+          <div className="text-[12px] font-bold uppercase tracking-wide opacity-70">On the banner now</div>
+          <div className="flex flex-wrap gap-1.5">
+            {(o.brands || []).map((b: any) => <button key={b.id} type="button" onClick={() => { setSent(false); setBrand(brand === b.id ? null : b.id); }} className={`flex h-9 items-center gap-1.5 rounded-lg px-2 text-[12px] font-bold ${brand === b.id ? 'ring-2 ring-[#c9a227] ' + on : btn}`}>
+              {b.logo ? <img src={b.logo} alt="" className="h-6 max-w-[56px] rounded bg-white object-contain p-0.5" /> : null}{b.name}</button>)}
+            {!(o.brands || []).length && <span className="text-[12px] opacity-70">Add brand logos on the Live profit page (before you go live).</span>}
+          </div>
+          <input value={label} onChange={e => { setSent(false); setLabel(e.target.value); }} placeholder="What's up (optional): Polo shirts" className={`w-full text-[13px] ${dark ? 'border-white/20 bg-white/10 text-white placeholder:text-white/40' : ''}`} />
+          <div className="flex flex-wrap gap-1.5">
+            {[...SIZES, ...run.filter(z => !SIZES.includes(z))].map(z => <button key={z} type="button" onClick={() => toggle(z)} className={`min-h-[36px] min-w-[40px] rounded-lg px-2 text-[13px] font-bold ${run.includes(z) ? 'bg-[#c9a227] text-[#17130a]' : btn}`}>{z}</button>)}
+            <form onSubmit={e => { e.preventDefault(); const v = extra.trim().toUpperCase(); if (v && !run.includes(v)) toggle(v); setExtra(''); }} className="flex"><input value={extra} onChange={e => setExtra(e.target.value)} placeholder="W32, UK9…" className={`w-24 text-[12px] ${dark ? 'border-white/20 bg-white/10 text-white placeholder:text-white/40' : ''}`} /></form>
+          </div>
+          <div className="flex gap-2">
+            <button type="button" onClick={async () => { await setLineup(brand, run, label); setSent(true); }} className={`min-h-[40px] flex-1 rounded-lg font-bold ${on}`}>{sent ? 'On the banner ✓' : 'Show on banner'}</button>
+            <button type="button" onClick={async () => { setBrand(null); setRun([]); setLabel(''); await setLineup(null, [], ''); setSent(false); }} className={`rounded-lg px-3 text-[13px] font-bold ${btn}`}>Clear</button>
+          </div>
+        </div>
         <div className="flex flex-wrap items-center gap-2"><span className="opacity-70">Giveaway countdown</span>
           {[5, 10, 15, 20].map(m => <button key={m} type="button" onClick={() => startCountdown(m)} className={`rounded-lg px-2.5 py-1.5 font-bold ${btn}`}>{m}m</button>)}
           {o.countdownUntil && <button type="button" onClick={() => startCountdown(0)} className="text-[12px] underline opacity-70">stop</button>}

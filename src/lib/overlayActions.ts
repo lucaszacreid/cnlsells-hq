@@ -23,3 +23,26 @@ export async function saveBannerTexts(f: FormData) {
   await db()`update overlay_state set tip_custom = ${g('tip_custom')}, tip_sudden = ${g('tip_sudden')}, tip_regular = ${g('tip_regular')} where id = 1`; touch();
 }
 export async function newBannerLink() { await requireUser('owner'); await db()`update overlay_state set token = md5(random()::text || clock_timestamp()::text) where id = 1`; touch(); }
+
+export async function setLineup(brandId: number | null, sizeRun: string[], itemLabel: string) {
+  await requireUser('owner');
+  const run = sizeRun.map(x => String(x).trim().slice(0, 8)).filter(Boolean).slice(0, 14).join(',');
+  await db()`update overlay_state set brand_id = ${brandId || null}, size_run = ${run}, item_label = ${String(itemLabel || '').slice(0, 40)}, updated_at = now() where id = 1`; touch();
+}
+export async function addBrand(name: string, dataUrl: string) {
+  await requireUser('owner');
+  const n = String(name || '').trim().slice(0, 40); if (!n) return { error: 'Add a brand name' };
+  let logo = '', type = 'image/png';
+  if (dataUrl) {
+    const m = /^data:(image\/(png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+    if (!m) return { error: 'That logo file could not be read' };
+    if (m[3].length > 700_000) return { error: 'Logo too big' };
+    logo = m[3]; type = m[1];
+  }
+  await db()`insert into overlay_brands (name, logo, logo_type) values (${n}, ${logo}, ${type})`; touch(); return { ok: true };
+}
+export async function deleteBrand(id: number) {
+  await requireUser('owner');
+  await db()`update overlay_state set brand_id = null where brand_id = ${id}`;
+  await db()`delete from overlay_brands where id = ${id}`; touch();
+}
