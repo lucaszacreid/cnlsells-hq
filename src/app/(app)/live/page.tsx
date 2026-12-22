@@ -84,7 +84,7 @@ export default async function Live({ searchParams }: { searchParams: Promise<{ t
 async function BannerSetup() {
   const o = await overlayState();
   if (!o) return null;
-  const screen = `${SITE}/overlay/${o.token}`, overlay = `${screen}?look=overlay`;
+  const screen = `${SITE}/overlay/${o.token}`, overlay = `${screen}?look=overlay`, strip = `${screen}?look=banner`;
   const ctl = await overlayControls();
   return (
     <Card title="Stream banner for viewers" actions={<a href={`/overlay/${o.token}?demo=1`} target="_blank" className="text-[13px] font-bold underline">Preview with pretend sales</a>}>
@@ -92,6 +92,7 @@ async function BannerSetup() {
         <div className="space-y-3 text-[14px]">
           <p>Thanks buyers by their TikTok name, celebrates auction winners, reminds new viewers about <b>Custom Bid</b>, explains <b>sudden death</b> when you switch to it, shows the <b>sizes</b> you're selling and a <b>giveaway countdown</b>. One pop-up at a time, a few seconds each. It never shows amounts or profit.</p>
           <div><b>Streaming from your phone:</b> open this link full screen on a TV, monitor or iPad that's in the shot (Mac: AirPlay or a second screen):<div className="mt-1 flex items-center gap-2"><code className="flex-1 truncate rounded bg-paper px-2 py-1 text-[12px]">{screen}</code><CopyLink url={screen} label="Copy" /></div></div>
+          <div><b>Banner on the live video (new):</b> brand, type of top and size run, plus next up, goal bar and flash deals. In TikTok LIVE Studio or OBS on your Mac, add it as a Link / Browser source at 1080×1920 over your camera (your iPhone can be the camera). Add <code>&amp;pos=mid</code> or <code>&amp;pos=bottom</code> to move it down. <a href={`/overlay/${o.token}?look=banner&demo=1`} target="_blank" className="font-bold underline">Preview</a><div className="mt-1 flex items-center gap-2"><code className="flex-1 truncate rounded bg-paper px-2 py-1 text-[12px]">{strip}</code><CopyLink url={strip} label="Copy" /></div></div>
           <div><b>Streaming from the Mac (OBS / LIVE Studio):</b> add this as a browser or link source, 1080×1920, transparent:<div className="mt-1 flex items-center gap-2"><code className="flex-1 truncate rounded bg-paper px-2 py-1 text-[12px]">{overlay}</code><CopyLink url={overlay} label="Copy" /></div></div>
           <div className="text-[13px] text-ink2">Control it during the live from the mini screen or the live screen: Regular / Sudden death, sizes, countdown. Keep these links private. If one gets out, <form action={newBannerLink} className="inline"><button className="underline">make a new link</button></form>.</div>
         </div>

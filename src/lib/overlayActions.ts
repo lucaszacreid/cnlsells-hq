@@ -46,3 +46,15 @@ export async function deleteBrand(id: number) {
   await db()`update overlay_state set brand_id = null where brand_id = ${id}`;
   await db()`delete from overlay_brands where id = ${id}`; touch();
 }
+
+export async function setNextUp(text: string) { await requireUser('owner'); await db()`update overlay_state set next_up = ${String(text || '').slice(0, 60)} where id = 1`; touch(); }
+export async function setGoal(target: number, label: string) {
+  await requireUser('owner');
+  const t = Math.max(0, Math.min(999, Math.round(Number(target) || 0)));
+  await db()`update overlay_state set goal_target = ${t}, goal_label = ${String(label || '').slice(0, 40)}, goal_start = ${t ? new Date() : null} where id = 1`; touch();
+}
+export async function startFlash(minutes: number, label: string) {
+  await requireUser('owner');
+  const m = Math.max(0, Math.min(60, Number(minutes) || 0));
+  await db()`update overlay_state set flash_until = ${m ? new Date(Date.now() + m * 60e3) : null}, flash_label = ${String(label || '').slice(0, 40)} where id = 1`; touch();
+}
