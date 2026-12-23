@@ -64,9 +64,12 @@ export function StreamBanner({ token, brand, look, demo }: { token: string; bran
   // one toast at a time
   useEffect(() => {
     if (toast || !queue.current.length) return;
-    const t = queue.current.shift()!; setToast(t);
-    const h = setTimeout(() => setToast(null), t.ms); return () => clearTimeout(h);
+    setToast(queue.current.shift()!);
   }, [toast, now]);
+  useEffect(() => { // hide each toast after its time (own effect so the ticking clock can't cancel it)
+    if (!toast) return;
+    const h = setTimeout(() => setToast(null), toast.ms); return () => clearTimeout(h);
+  }, [toast]);
 
   // rotating tips: every 75s show one for 14s, alternating custom bid and the current mode
   useEffect(() => {

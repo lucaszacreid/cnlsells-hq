@@ -40,8 +40,12 @@ export function StreamStrip({ token, demo, pos, brandName }: { token: string; de
 
   useEffect(() => { // one pop-up at a time, a few seconds each
     if (cur || !queue.current.length) return;
-    setCur(queue.current.shift()!); const h = setTimeout(() => setCur(null), 3600); return () => clearTimeout(h);
+    setCur(queue.current.shift()!);
   }, [cur, tick]);
+  useEffect(() => { // hide each pop-up after a few seconds (own effect so the ticking clock can't cancel it)
+    if (!cur) return;
+    const h = setTimeout(() => setCur(null), 3600); return () => clearTimeout(h);
+  }, [cur]);
 
   if (!st) return null;
   const has = st.brand || st.sizeRun?.length || st.itemLabel || st.rrp;
