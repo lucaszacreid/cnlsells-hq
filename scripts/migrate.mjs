@@ -263,6 +263,8 @@ alter table overlay_state add column if not exists shop_logo_v int default 0;
 alter table overlay_state add column if not exists logo_mono boolean default true;
 alter table overlay_state add column if not exists lineup jsonb default '[]'::jsonb;
 alter table overlay_state add column if not exists lineup_idx int default -1;
+alter table overlay_state add column if not exists sheet_id int;
+create table if not exists run_sheets (id serial primary key, name text not null, items jsonb not null default '[]'::jsonb, created_at timestamptz default now(), updated_at timestamptz default now());
 update overlay_state set tip_custom = 'Want it? Tap Custom, type the most you''d pay and lock it in before the timer runs out.' where tip_custom like 'New here? Tap Custom Bid and set the most you%';
 alter table overlay_state add column if not exists goal_target int default 0;
 alter table overlay_state add column if not exists goal_label text default '';

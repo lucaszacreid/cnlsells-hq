@@ -74,7 +74,7 @@ export function LiveBoard({ initial }: { initial: any }) {
         <p key={i} className={`rounded-xl p-3 text-[15px] font-semibold ${p.tone === 'go' ? 'bg-[#e3f1e8] text-good' : p.tone === 'warn' ? 'bg-[#fbefcf] text-[#7a5600]' : 'bg-white border border-line text-ink2'}`}>{p.text}</p>))}</div>}
       {t.under > 0 && <p className="rounded-xl bg-[#fbefcf] p-3 text-[15px] font-semibold text-[#7a5600]">{t.under} sale{t.under === 1 ? '' : 's'} went under {d.costing?.exactShare > 0.3 ? 'their own item’s break-even' : `break-even (${gbp(s.breakEven)} an item)`}. They’re highlighted below: raise the starting price on lots like these.</p>}
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
         <section className="rounded-2xl border border-line bg-white p-5">
           <h2 className="mb-3 text-lg font-extrabold">Sales as they come in</h2>
           {d.feed.length === 0 ? <p className="text-ink2">{practice ? 'Press “+ Pretend sale” or “Auto sales”.' : 'Waiting for the first sale…'}</p> : (
@@ -84,8 +84,9 @@ export function LiveBoard({ initial }: { initial: any }) {
                 <td className="r">{gbp(r.gross)}</td><td className="r text-ink2">{gbp(-r.fees)}</td><td className="r text-ink2" title={r.costedBy}>{gbp(-r.cost)}</td><td className={`r font-bold ${r.profit < 0 ? 'text-red' : 'text-good'}`}>{gbp(r.profit)}</td></tr>)}
             </tbody></table></div>)}
         </section>
+        <div className="space-y-5">
+        <BannerControls o={d.overlay} />
         <section className="space-y-3 rounded-2xl border border-line bg-white p-5 text-[14px]">
-          <BannerControls o={d.overlay} />
           <h2 className="text-lg font-extrabold">Breakdown</h2>
           <div className="flex justify-between"><span>Sales</span><b>{gbp(t.gross)}</b></div>
           <div className="flex justify-between"><span>TikTok fees ({s.feePct}%)</span><span>{gbp(-t.fees)}</span></div>
@@ -101,6 +102,7 @@ export function LiveBoard({ initial }: { initial: any }) {
           </div>
           <div className="pt-2 text-[13px] text-ink2">Last 15 min: {t.last15Items} items. {t.cancelled > 0 ? `${t.cancelled} cancelled or unpaid (not counted).` : ''} Fees are estimated until TikTok settles; postage nets out because buyers pay it.</div>
         </section>
+        </div>
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { setMode, startCountdown, toggleBanner, setLineup, saveRunSheet, showRunItem } from '@/lib/overlayActions';
+import { setMode, startCountdown, toggleBanner, setLineup, saveRunSheet, showRunItem, loadSheet } from '@/lib/overlayActions';
 
 const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', 'One size'];
 export const TOPS = ['T-shirts', 'Polo shirts', 'Hoodies', 'Sweatshirts', 'Quarter zips', 'Shirts', 'Rugby tops', 'Jackets', 'Fleeces', 'Knitwear'];
@@ -24,6 +24,8 @@ export function BannerControls({ o, dark = false }: { o: any; dark?: boolean }) 
   useEffect(() => { setNow(Date.now()); const t = setInterval(() => setNow(Date.now()), 15000); return () => clearInterval(t); }, [o?.countdownUntil]);
   useEffect(() => { if (o?.mode) setModeLocal(o.mode); }, [o?.mode]);
   useEffect(() => { if (typeof o?.lineupIdx === 'number') setIdx(o.lineupIdx); }, [o?.lineupIdx]);
+  const lineupKey = JSON.stringify(o?.lineup || []);
+  useEffect(() => { setList(o?.lineup || []); }, [lineupKey, o?.sheetId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const order = (z: string) => { const i = SIZES.indexOf(z); return i < 0 ? 100 + (parseFloat(z.replace(/\D+/g, '')) || 0) : i; };
   const toggle = (z: string) => setRun(r => (r.includes(z) ? r.filter(x => x !== z) : [...r, z].sort((a, b) => order(a) - order(b))));
@@ -87,7 +89,12 @@ export function BannerControls({ o, dark = false }: { o: any; dark?: boolean }) 
 
       {/* run sheet */}
       <div className="mt-3">
-        <div className="flex items-center justify-between"><span className="text-[11px] font-bold uppercase tracking-wide opacity-60">Run sheet</span>{list.length > 0 && <button type="button" onClick={() => saveList([])} className="text-[11px] underline opacity-60">clear all</button>}</div>
+        <div className="flex items-center justify-between gap-2"><span className="text-[11px] font-bold uppercase tracking-wide opacity-60">Run sheet</span>
+          <span className="flex items-center gap-2">
+            {(o.sheets || []).length > 0 && <select value={o.sheetId ?? ''} onChange={async e => { if (e.target.value) { await loadSheet(Number(e.target.value), true); note('Sheet loaded, item 1 on the banner'); } }} className={`max-w-[150px] py-1 text-[12px] ${field}`} aria-label="Load a saved sheet">
+              <option value="">Load a sheet…</option>{(o.sheets || []).map((x: any) => <option key={x.id} value={x.id}>{x.name} ({x.n})</option>)}</select>}
+            <a href={o.sheetId ? `/live?tab=sheets&sheet=${o.sheetId}` : '/live?tab=sheets'} className="text-[11px] underline opacity-60">edit</a>
+          </span></div>
         {list.length ? <ol className="mt-1 max-h-[210px] space-y-1 overflow-y-auto">
           {list.map((it, i) => <li key={i} className={`flex items-center gap-1 rounded-md ${i === idx ? 'ring-2 ring-[#c9a227]' : ''} ${dark ? 'bg-white/5' : 'bg-paper'}`}>
             <button type="button" onClick={() => go(i)} className="min-w-0 flex-1 truncate px-2 py-1.5 text-left text-[13px]"><b className="mr-1.5 opacity-60">{i + 1}</b>{describe(it)}</button>

@@ -1,5 +1,6 @@
 'use server';
 import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
 import { db } from './db';
 import { requireUser } from './auth';
 
@@ -77,7 +78,9 @@ const clean = (x: any): Item => ({ brandId: Number(x?.brandId) || null, label: S
 export async function saveRunSheet(items: Item[]) {
   await requireUser('owner');
   const list = (items || []).slice(0, 60).map(clean);
-  await db()`update overlay_state set lineup = ${db().json(list as any)}, lineup_idx = least(lineup_idx, ${list.length - 1}) where id = 1`; touch();
+  await db()`update overlay_state set lineup = ${db().json(list as any)}, lineup_idx = least(lineup_idx, ${list.length - 1}) where id = 1`;
+  await db()`update run_sheets set items = ${db().json(list as any)}, updated_at = now() where id = (select sheet_id from overlay_state where id = 1)`; // keep the loaded sheet in step
+  touch();
 }
 /** Put run-sheet item n on the banner (wraps nothing: stops at the ends). */
 export async function showRunItem(n: number) {
@@ -88,4 +91,40 @@ export async function showRunItem(n: number) {
   const i = Math.max(0, Math.min(list.length - 1, Math.round(n)));
   const it = clean(list[i]);
   await db()`update overlay_state set lineup_idx = ${i}, brand_id = ${it.brandId}, item_label = ${it.label}, rrp = ${it.rrp}, size_run = ${it.sizes.join(',')}, updated_at = now() where id = 1`; touch();
+}
+
+// ---- saved run sheets (plan lineups before a live) ----
+export async function createSheet(f: FormData) {
+  await requireUser('owner');
+  const name = String(f.get('name') || '').trim().slice(0, 60) || `Live ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
+  const [r] = await db()`insert into run_sheets (name) values (${name}) returning id`;
+  redirect(`/live?tab=sheets&sheet=${r.id}`);
+}
+export async function saveSheet(id: number, name: string, items: Item[]) {
+  await requireUser('owner');
+  const list = (items || []).slice(0, 80).map(clean);
+  await db()`update run_sheets set name = ${String(name || '').trim().slice(0, 60) || 'Untitled sheet'}, items = ${db().json(list as any)}, updated_at = now() where id = ${id}`;
+  const [o] = await db()`select sheet_id from overlay_state where id = 1`;
+  if (o?.sheet_id === id) await db()`update overlay_state set lineup = ${db().json(list as any)}, lineup_idx = least(lineup_idx, ${list.length - 1}) where id = 1`;
+  revalidatePath('/live'); revalidatePath('/mini');
+}
+export async function duplicateSheet(id: number) {
+  await requireUser('owner');
+  const [r] = await db()`insert into run_sheets (name, items) select name || ' (copy)', items from run_sheets where id = ${id} returning id`;
+  redirect(`/live?tab=sheets&sheet=${r.id}`);
+}
+export async function deleteSheet(id: number) {
+  await requireUser('owner');
+  await db()`update overlay_state set sheet_id = null where sheet_id = ${id}`;
+  await db()`delete from run_sheets where id = ${id}`;
+  redirect('/live?tab=sheets');
+}
+/** Load a saved sheet onto the banner controls; optionally put item 1 on screen straight away. */
+export async function loadSheet(id: number, showFirst = true) {
+  await requireUser('owner');
+  const [sh] = await db()`select items from run_sheets where id = ${id}`;
+  if (!sh) return;
+  const list: Item[] = (Array.isArray(sh.items) ? sh.items : []).map(clean);
+  await db()`update overlay_state set sheet_id = ${id}, lineup = ${db().json(list as any)}, lineup_idx = -1 where id = 1`;
+  if (showFirst && list.length) await showRunItem(0); else touch();
 }
