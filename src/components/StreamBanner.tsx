@@ -42,7 +42,7 @@ export function StreamBanner({ token, brand, look, demo }: { token: string; bran
         setSt(base); fromEvents([{ ...DEMO[demoI % 4], id: 'demo' + demoI }], true); demoI++; return;
       }
       try {
-        const r = await fetch(`/api/overlay/${token}?since=${encodeURIComponent(since.current)}`, { cache: 'no-store' });
+        const r = await fetch(`/api/overlay/${token}?since=${encodeURIComponent(since.current)}&t=${Date.now()}`, { cache: 'no-store' });
         if (!r.ok) return; const j = await r.json(); if (stop) return;
         setSt(j.state); fromEvents(j.events, j.state.popupsOn); if (j.events.length) since.current = j.events[j.events.length - 1].at;
       } catch {}

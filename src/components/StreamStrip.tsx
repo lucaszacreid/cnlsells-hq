@@ -26,7 +26,7 @@ export function StreamStrip({ token, demo, pos, brandName }: { token: string; de
     const poll = async () => {
       if (demo) { setSt(demoState(i)); if (i % 2 === 1) queue.current.push(pop(DEMO[((i - 1) / 2) % 3], 'd' + i)); i++; return; }
       try {
-        const r = await fetch(`/api/overlay/${token}?since=${encodeURIComponent(since.current)}`, { cache: 'no-store' }); if (!r.ok) return;
+        const r = await fetch(`/api/overlay/${token}?since=${encodeURIComponent(since.current)}&t=${Date.now()}`, { cache: 'no-store' }); if (!r.ok) return;
         const j = await r.json(); if (stop) return;
         setSt(j.state);
         if (j.state.popupsOn) for (const e of j.events as Ev[]) { if (!seen.current.has(e.id) && queue.current.length < 5) { seen.current.add(e.id); queue.current.push(pop(e, e.id)); } }
