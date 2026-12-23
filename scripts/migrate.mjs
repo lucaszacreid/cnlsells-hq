@@ -256,6 +256,7 @@ alter table overlay_state add column if not exists brand_id int;
 alter table overlay_state add column if not exists size_run text default '';
 alter table overlay_state add column if not exists item_label text default '';
 alter table overlay_state add column if not exists next_up text default '';
+alter table overlay_state add column if not exists rrp text default '';
 alter table overlay_state add column if not exists goal_target int default 0;
 alter table overlay_state add column if not exists goal_label text default '';
 alter table overlay_state add column if not exists goal_start timestamptz;

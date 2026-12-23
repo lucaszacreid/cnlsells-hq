@@ -24,10 +24,10 @@ export async function saveBannerTexts(f: FormData) {
 }
 export async function newBannerLink() { await requireUser('owner'); await db()`update overlay_state set token = md5(random()::text || clock_timestamp()::text) where id = 1`; touch(); }
 
-export async function setLineup(brandId: number | null, sizeRun: string[], itemLabel: string) {
+export async function setLineup(brandId: number | null, sizeRun: string[], itemLabel: string, rrp = '') {
   await requireUser('owner');
   const run = sizeRun.map(x => String(x).trim().slice(0, 8)).filter(Boolean).slice(0, 14).join(',');
-  await db()`update overlay_state set brand_id = ${brandId || null}, size_run = ${run}, item_label = ${String(itemLabel || '').slice(0, 40)}, updated_at = now() where id = 1`; touch();
+  await db()`update overlay_state set brand_id = ${brandId || null}, size_run = ${run}, item_label = ${String(itemLabel || '').slice(0, 40)}, rrp = ${String(rrp || '').replace(/[^0-9.]/g, '').slice(0, 8)}, updated_at = now() where id = 1`; touch();
 }
 export async function addBrand(name: string, dataUrl: string) {
   await requireUser('owner');

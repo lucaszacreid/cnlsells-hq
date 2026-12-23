@@ -110,12 +110,12 @@ export function StreamBanner({ token, brand, look, demo }: { token: string; bran
       </div>}
 
       {/* lineup: brand logo + size run (no quantities) */}
-      {(st.brand || st.sizeRun?.length) ? <div className={`absolute left-0 right-0 flex items-center justify-center bg-black/70 portrait:flex-col portrait:text-center ${big ? 'bottom-0 gap-[2.2vw] px-[3vw] py-[2.2vh]' : 'top-[68vh] gap-3 px-3 py-2'}`} style={{ animation: 'pop .4s ease-out' }} key={(st.brand?.id ?? 'x') + (st.sizeRun || []).join()}>
+      {(st.brand || st.sizeRun?.length || st.rrp) ? <div className={`absolute left-0 right-0 flex items-center justify-center bg-black/70 portrait:flex-col portrait:text-center ${big ? 'bottom-0 gap-[2.2vw] px-[3vw] py-[2.2vh]' : 'top-[68vh] gap-3 px-3 py-2'}`} style={{ animation: 'pop .4s ease-out' }} key={(st.brand?.id ?? 'x') + (st.sizeRun || []).join()}>
         {st.brand && (st.brand.logo
           ? <div className={`flex shrink-0 items-center justify-center rounded-xl bg-white ${big ? 'h-[11vmin] px-[1.4vw]' : 'h-[6vmin] px-2'}`}><img src={st.brand.logo} alt={st.brand.name} className="max-h-[80%] max-w-[40vmin] object-contain" /></div>
           : <div className={`shrink-0 font-extrabold uppercase tracking-wide ${big ? 'text-[4.6vmin]' : 'text-[2.4vmin]'}`}>{st.brand.name}</div>)}
         <div className="min-w-0">
-          {st.itemLabel && <div className={`font-bold text-white/80 ${big ? 'mb-[0.8vh] text-[2.8vmin]' : 'mb-1 text-[1.5vmin]'}`}>{st.itemLabel}</div>}
+          {(st.itemLabel || st.rrp) && <div className={`font-bold text-white/80 ${big ? 'mb-[0.8vh] text-[2.8vmin]' : 'mb-1 text-[1.5vmin]'}`}>{st.itemLabel}{st.itemLabel && st.rrp ? ' · ' : ''}{st.rrp ? <b className="text-white">RRP £{st.rrp}</b> : null}</div>}
           {st.sizeRun?.length > 0 && <div className={`flex flex-wrap justify-center ${big ? 'gap-[0.8vw]' : 'gap-1.5'}`}>
             {st.sizeRun.map((z: string) => <span key={z} className={`rounded-lg border-2 border-[#c9a227] font-extrabold ${big ? 'min-w-[5.5vmin] px-[1vw] py-[0.6vh] text-center text-[4vmin]' : 'min-w-[3vmin] px-1.5 text-center text-[2vmin]'}`}>{z}</span>)}
           </div>}
