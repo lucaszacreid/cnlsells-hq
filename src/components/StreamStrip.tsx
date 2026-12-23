@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { GarmentIcon, garmentOf } from './GarmentIcon';
 
 /** Slim banner that sits on the live video (TikTok LIVE Studio Link source / OBS Browser source, 1080×1920, transparent).
  *  One strip: brand logo + name, type of top, size run. Plus a "won it, thank you" pop-up per auction win. Public handles only. */
@@ -8,7 +9,7 @@ type Pop = { k: string; who: string; what: string };
 
 function demoState(i: number) {
   const p = Math.floor(i / 5) % 3;
-  return { brand: { id: p, name: ['Tommy Hilfiger', 'Ralph Lauren', 'Lacoste'][p], logo: null }, itemLabel: ['Polo shirts', 'Quarter zips', 'T-shirts'][p], rrp: ['65', '120', '55'][p],
+  return { brand: { id: p, name: ['Tommy Hilfiger', 'Ralph Lauren', 'Lacoste'][p], logo: null }, itemLabel: ['Polo shirts', 'Quarter zips', 'Hoodies'][p], rrp: ['65', '120', '55'][p],
     sizeRun: [['S', 'M', 'L', 'XL'], ['M', 'L', 'XL', 'XXL'], ['XS', 'S', 'M']][p], mode: i % 10 >= 7 ? 'sudden' : 'regular', popupsOn: true };
 }
 const DEMO: Ev[] = [{ id: 'a', buyer: 'jess_finds', kind: 'win', lot: 214, total: 1 }, { id: 'b', buyer: 'mikeyb_', kind: 'win', lot: 215, total: 3 }, { id: 'c', buyer: 'cozy.closet', kind: 'buy', lot: null, total: 1 }];
@@ -61,6 +62,7 @@ export function StreamStrip({ token, demo, pos, brandName }: { token: string; de
         .sb-txt{min-width:0;flex:1}
         .sb-name{font-weight:900;font-size:4.3vw;line-height:1.05;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
         .sb-type{font-weight:700;font-size:3vw;color:#f4d774;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .sb-icon{flex:none;width:10vw;height:10vw;color:#f4d774;animation:sbpop .5s .1s cubic-bezier(.2,1.6,.4,1) both}
         .sb-rrp{color:#fff;font-weight:800}
         .sb-sizes{flex:none;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:1vw;max-width:46%}
         .sb-sizes span{min-width:6.4vw;text-align:center;padding:.5vw 1.3vw;border-radius:1.3vw;background:#d8b23a;color:#17130a;font-weight:900;font-size:3.3vw;animation:sbpop .4s cubic-bezier(.2,1.6,.4,1) both}
@@ -83,6 +85,7 @@ export function StreamStrip({ token, demo, pos, brandName }: { token: string; de
           <div className="sb-name">{st.brand?.name || brandName}</div>
           {(st.itemLabel || rrpTxt) && <div className="sb-type">{st.itemLabel}{st.itemLabel && rrpTxt ? ' · ' : ''}{rrpTxt && <span className="sb-rrp">{rrpTxt}</span>}</div>}
         </div>
+        {garmentOf(st.itemLabel) && <GarmentIcon kind={garmentOf(st.itemLabel)!} className="sb-icon" />}
         {st.sizeRun?.length > 0 && <div className="sb-sizes">{st.sizeRun.map((z: string, i: number) => <span key={z} style={{ animationDelay: `${0.12 + i * 0.06}s` }}>{z}</span>)}</div>}
       </div></div> : null}
 

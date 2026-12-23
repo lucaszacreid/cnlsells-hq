@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { GarmentIcon, garmentOf } from './GarmentIcon';
 
 type Ev = { id: string; buyer: string; kind: 'win' | 'buy'; lot: number | null; item: string | null; total: number };
 type Toast = { key: string; kind: 'win' | 'buy' | 'mode' | 'giveaway'; title: string; sub?: string; ms: number };
@@ -114,6 +115,7 @@ export function StreamBanner({ token, brand, look, demo }: { token: string; bran
         {st.brand && (st.brand.logo
           ? <div className={`flex shrink-0 items-center justify-center rounded-xl bg-white ${big ? 'h-[11vmin] px-[1.4vw]' : 'h-[6vmin] px-2'}`}><img src={st.brand.logo} alt={st.brand.name} className="max-h-[80%] max-w-[40vmin] object-contain" /></div>
           : <div className={`shrink-0 font-extrabold uppercase tracking-wide ${big ? 'text-[4.6vmin]' : 'text-[2.4vmin]'}`}>{st.brand.name}</div>)}
+        {garmentOf(st.itemLabel) && <GarmentIcon kind={garmentOf(st.itemLabel)!} className={`shrink-0 text-[#f4d774] ${big ? 'h-[12vmin] w-[12vmin]' : 'h-[6vmin] w-[6vmin]'}`} />}
         <div className="min-w-0">
           {(st.itemLabel || st.rrp) && <div className={`font-bold text-white/80 ${big ? 'mb-[0.8vh] text-[2.8vmin]' : 'mb-1 text-[1.5vmin]'}`}>{st.itemLabel}{st.itemLabel && st.rrp ? ' · ' : ''}{st.rrp ? <b className="text-white">RRP £{st.rrp}</b> : null}</div>}
           {st.sizeRun?.length > 0 && <div className={`flex flex-wrap justify-center ${big ? 'gap-[0.8vw]' : 'gap-1.5'}`}>
