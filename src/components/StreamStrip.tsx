@@ -19,15 +19,16 @@ export function StreamStrip({ token, demo, pos, brandName }: { token: string; de
   const [st, setSt] = useState<any>(null);
   const [cur, setCur] = useState<Pop | null>(null);
   const [tick, setTick] = useState(0);
-  const since = useRef(new Date(Date.now() - 15e3).toISOString()), seen = useRef(new Set<string>()), queue = useRef<Pop[]>([]);
+  const since = useRef<string | null>(null), seen = useRef(new Set<string>()), queue = useRef<Pop[]>([]);
 
   useEffect(() => {
     let i = 0, stop = false;
     const poll = async () => {
       if (demo) { setSt(demoState(i)); if (i % 2 === 1) queue.current.push(pop(DEMO[((i - 1) / 2) % 3], 'd' + i)); i++; return; }
       try {
-        const r = await fetch(`/api/overlay/${token}?since=${encodeURIComponent(since.current)}&t=${Date.now()}`, { cache: 'no-store' }); if (!r.ok) return;
+        const r = await fetch(`/api/overlay/${token}?t=${Date.now()}${since.current ? `&since=${encodeURIComponent(since.current)}` : ''}`, { cache: 'no-store' }); if (!r.ok) return;
         const j = await r.json(); if (stop) return;
+        if (!since.current) since.current = new Date(Date.parse(j.now) - 20e3).toISOString(); // server clock, not the Mac's
         setSt(j.state);
         if (j.state.popupsOn) for (const e of j.events as Ev[]) { if (!seen.current.has(e.id) && queue.current.length < 5) { seen.current.add(e.id); queue.current.push(pop(e, e.id)); } }
         if (j.events.length) since.current = j.events[j.events.length - 1].at;

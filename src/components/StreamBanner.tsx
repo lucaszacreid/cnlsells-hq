@@ -15,7 +15,7 @@ export function StreamBanner({ token, brand, look, demo }: { token: string; bran
   const [toast, setToast] = useState<Toast | null>(null);
   const [tip, setTip] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
-  const queue = useRef<Toast[]>([]), since = useRef<string>(new Date(Date.now() - 15e3).toISOString()), seen = useRef(new Set<string>());
+  const queue = useRef<Toast[]>([]), since = useRef<string | null>(null), seen = useRef(new Set<string>());
   const lastMode = useRef<string | null>(null), shownGiveaway = useRef<string | null>(null);
 
   const push = (t: Toast, urgent = false) => {
@@ -42,8 +42,9 @@ export function StreamBanner({ token, brand, look, demo }: { token: string; bran
         setSt(base); fromEvents([{ ...DEMO[demoI % 4], id: 'demo' + demoI }], true); demoI++; return;
       }
       try {
-        const r = await fetch(`/api/overlay/${token}?since=${encodeURIComponent(since.current)}&t=${Date.now()}`, { cache: 'no-store' });
+        const r = await fetch(`/api/overlay/${token}?t=${Date.now()}${since.current ? `&since=${encodeURIComponent(since.current)}` : ''}`, { cache: 'no-store' });
         if (!r.ok) return; const j = await r.json(); if (stop) return;
+        if (!since.current) since.current = new Date(Date.parse(j.now) - 20e3).toISOString(); // server clock, not the Mac's
         setSt(j.state); fromEvents(j.events, j.state.popupsOn); if (j.events.length) since.current = j.events[j.events.length - 1].at;
       } catch {}
     };
