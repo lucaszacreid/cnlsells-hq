@@ -58,3 +58,34 @@ export async function startFlash(minutes: number, label: string) {
   const m = Math.max(0, Math.min(60, Number(minutes) || 0));
   await db()`update overlay_state set flash_until = ${m ? new Date(Date.now() + m * 60e3) : null}, flash_label = ${String(label || '').slice(0, 40)} where id = 1`; touch();
 }
+
+function parseLogo(dataUrl: string) {
+  const m = /^data:(image\/(png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl || '');
+  if (!m || m[3].length > 700_000) return null;
+  return { type: m[1], b64: m[3] };
+}
+export async function setShopLogo(dataUrl: string) {
+  await requireUser('owner');
+  const l = dataUrl ? parseLogo(dataUrl) : { type: 'image/png', b64: '' };
+  if (!l) return { error: 'That logo file could not be read' };
+  await db()`update overlay_state set shop_logo = ${l.b64}, shop_logo_type = ${l.type}, shop_logo_v = coalesce(shop_logo_v,0) + 1 where id = 1`; touch(); return { ok: true };
+}
+export async function setLogoMono(on: boolean) { await requireUser('owner'); await db()`update overlay_state set logo_mono = ${!!on} where id = 1`; touch(); }
+
+type Item = { brandId: number | null; label: string; rrp: string; sizes: string[] };
+const clean = (x: any): Item => ({ brandId: Number(x?.brandId) || null, label: String(x?.label || '').slice(0, 40), rrp: String(x?.rrp || '').replace(/[^0-9.]/g, '').slice(0, 8), sizes: (Array.isArray(x?.sizes) ? x.sizes : []).map((z: any) => String(z).slice(0, 8)).slice(0, 14) });
+export async function saveRunSheet(items: Item[]) {
+  await requireUser('owner');
+  const list = (items || []).slice(0, 60).map(clean);
+  await db()`update overlay_state set lineup = ${db().json(list as any)}, lineup_idx = least(lineup_idx, ${list.length - 1}) where id = 1`; touch();
+}
+/** Put run-sheet item n on the banner (wraps nothing: stops at the ends). */
+export async function showRunItem(n: number) {
+  await requireUser('owner');
+  const [o] = await db()`select lineup from overlay_state where id = 1`;
+  const list: Item[] = Array.isArray(o?.lineup) ? o.lineup : [];
+  if (!list.length) return;
+  const i = Math.max(0, Math.min(list.length - 1, Math.round(n)));
+  const it = clean(list[i]);
+  await db()`update overlay_state set lineup_idx = ${i}, brand_id = ${it.brandId}, item_label = ${it.label}, rrp = ${it.rrp}, size_run = ${it.sizes.join(',')}, updated_at = now() where id = 1`; touch();
+}

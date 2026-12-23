@@ -103,7 +103,7 @@ async function BannerSetup() {
           <Submit variant="light">Save wording</Submit>
         </form>
       </div>
-      <div className="mt-5 border-t border-line pt-4"><h3 className="mb-1 font-extrabold">Brands for the banner</h3><p className="mb-3 text-[13px] text-ink2">Save each brand's logo once. During a live, tap the brand and the sizes you've got; the banner shows the logo and the size run, never quantities.</p><BrandManager brands={ctl?.brands || []} /></div>
+      <div className="mt-5 border-t border-line pt-4"><h3 className="mb-1 font-extrabold">Brands for the banner</h3><p className="mb-3 text-[13px] text-ink2">Save each brand's logo once. During a live, tap the brand and the sizes you've got; the banner shows the logo and the size run, never quantities.</p><BrandManager brands={ctl?.brands || []} shopLogo={ctl?.shopLogo} logoMono={ctl?.logoMono} /></div>
     </Card>
   );
 }

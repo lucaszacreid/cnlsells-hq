@@ -23,7 +23,8 @@ export async function overlayFeed(since: Date) {
     goalNow = g?.n || 0;
   }
   return {
-    state: { nextUp: o.next_up || '', goal: o.goal_target > 0 ? { target: o.goal_target, now: goalNow, label: o.goal_label || 'Giveaway unlocks' } : null,
+    state: { shopLogo: o.shop_logo ? `/api/overlay/${o.token}/logo/shop?v=${o.shop_logo_v}` : null, logoMono: o.logo_mono !== false,
+      nextUp: o.next_up || '', goal: o.goal_target > 0 ? { target: o.goal_target, now: goalNow, label: o.goal_label || 'Giveaway unlocks' } : null,
       flash: o.flash_until && new Date(o.flash_until).getTime() > Date.now() - 30e3 ? { until: new Date(o.flash_until).toISOString(), label: o.flash_label || 'Flash deal' } : null,
       brand: br ? { id: br.id, name: br.name, logo: br.has_logo ? `/api/overlay/${o.token}/logo/${br.id}?v=${br.v}` : null } : null,
       sizeRun: String(o.size_run || '').split(',').map((x: string) => x.trim()).filter(Boolean), itemLabel: o.item_label || '', rrp: o.rrp || '',
@@ -40,6 +41,6 @@ export async function overlayFeed(since: Date) {
 export async function overlayControls() {
   const o = await overlayState();
   const brands = await db()`select id, name, (logo <> '') has_logo, extract(epoch from created_at)::bigint v from overlay_brands order by name`;
-  return o ? { token: o.token, nextUp: o.next_up || '', goalTarget: o.goal_target || 0, goalLabel: o.goal_label || '', flashUntil: o.flash_until ? new Date(o.flash_until).toISOString() : null, flashLabel: o.flash_label || '', brandId: o.brand_id, sizeRun: String(o.size_run || ''), itemLabel: o.item_label || '', rrp: o.rrp || '',
+  return o ? { token: o.token, shopLogo: o.shop_logo ? `/api/overlay/${o.token}/logo/shop?v=${o.shop_logo_v}` : null, logoMono: o.logo_mono !== false, lineup: Array.isArray(o.lineup) ? o.lineup : [], lineupIdx: o.lineup_idx ?? -1, nextUp: o.next_up || '', goalTarget: o.goal_target || 0, goalLabel: o.goal_label || '', flashUntil: o.flash_until ? new Date(o.flash_until).toISOString() : null, flashLabel: o.flash_label || '', brandId: o.brand_id, sizeRun: String(o.size_run || ''), itemLabel: o.item_label || '', rrp: o.rrp || '',
     brands: brands.map((b: any) => ({ id: b.id, name: b.name, logo: b.has_logo ? `/api/overlay/${o.token}/logo/${b.id}?v=${b.v}` : null })), sizes: o.sizes, mode: o.auction_mode, countdownUntil: o.countdown_until ? new Date(o.countdown_until).toISOString() : null, popupsOn: o.popups_on, tipsOn: o.tips_on } : null;
 }
