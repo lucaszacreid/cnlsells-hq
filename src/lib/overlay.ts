@@ -1,6 +1,5 @@
 import 'server-only';
 import { db } from './db';
-import { lotNumber } from './costing';
 
 export async function overlayState() {
   const [o] = await db()`select * from overlay_state where id = 1`;
@@ -31,7 +30,8 @@ export async function overlayFeed(since: Date) {
       sizes: o.sizes, mode: o.auction_mode, modeChangedAt: new Date(o.mode_changed_at).toISOString(), countdownUntil: o.countdown_until ? new Date(o.countdown_until).toISOString() : null,
       countdownLabel: o.countdown_label, tipsOn: o.tips_on, popupsOn: o.popups_on, tips: { custom: o.tip_custom, sudden: o.tip_sudden, regular: o.tip_regular } },
     events: orders.map((r: any) => {
-      const lot = lotNumber(r.title);
+      const m = /\blot\s*#?\s*(\d{1,5})\b/i.exec(String(r.title || '')); // only real "Lot 214" names, not "#1 ITEM ON SCREEN"
+      const lot = m ? Number(m[1]) : null;
       return { id: r.order_id, at: new Date(r.created_at).toISOString(), buyer: String(r.buyer || '').replace(/^@/, ''), kind: lot != null ? 'win' : 'buy', lot, item: lot != null ? null : String(r.title || '').slice(0, 40), total: total.get(r.buyer) || 1 };
     }),
     now: new Date().toISOString(),
