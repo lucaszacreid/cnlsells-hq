@@ -77,7 +77,7 @@ export function StreamStrip({ token, demo, pos, brandName }: { token: string; de
         .sb-bar{position:relative;display:flex;align-items:center;gap:2.4vw;padding:1.6vw 2.2vw;border-radius:2.6vw;background:rgba(16,12,6,.86);border:.3vw solid #d8b23a;box-shadow:0 1vw 3.5vw rgba(0,0,0,.4);animation:sbin .55s cubic-bezier(.2,1.25,.3,1) both;overflow:hidden}
         .sb-bar.sd{border-color:#e0352b}
         .sb-bar::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 35%,rgba(255,255,255,.12) 50%,transparent 65%);transform:translateX(-100%);animation:sbshine 5s 1.2s infinite;pointer-events:none}
-        .sb-logo{flex:none;height:9.5vw;min-width:9.5vw;max-width:22vw;border-radius:1.6vw;background:#fff;display:grid;place-items:center;padding:.9vw}
+        .sb-logo{flex:none;height:9vw;min-width:9vw;max-width:17vw;border-radius:1.6vw;background:#fff;display:grid;place-items:center;padding:.9vw}
         .sb-logo img{max-height:100%;max-width:100%;object-fit:contain}
         .sb-logo.mono{background:transparent;padding:0}
         .sb-logo.mono img{filter:brightness(0) invert(1)}
@@ -91,12 +91,14 @@ export function StreamStrip({ token, demo, pos, brandName }: { token: string; de
         .sb-btns .b{background:#ff2d55;color:#fff;opacity:.55}
         @keyframes sbthrob{50%{transform:scale(1.08)}}
         .sb-txt{min-width:0;flex:1}
-        .sb-name{font-weight:900;font-size:4.3vw;line-height:1.05;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-        .sb-type{font-weight:700;font-size:3vw;color:#f4d774;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-        .sb-icon{flex:none;width:10vw;height:10vw;color:#f4d774;animation:sbpop .5s .1s cubic-bezier(.2,1.6,.4,1) both}
+        .sb-name{font-weight:900;font-size:4vw;line-height:1.05;text-transform:uppercase;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+        .sb-type{font-weight:700;font-size:2.9vw;line-height:1.15;color:#f4d774;margin-top:.3vw}
+        .sb-icon{flex:none;width:8.5vw;height:8.5vw;color:#f4d774;animation:sbpop .5s .1s cubic-bezier(.2,1.6,.4,1) both}
         .sb-rrp{color:#fff;font-weight:800}
-        .sb-sizes{flex:none;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:1vw;max-width:46%}
-        .sb-sizes span{min-width:6.4vw;text-align:center;padding:.5vw 1.3vw;border-radius:1.3vw;background:#d8b23a;color:#17130a;font-weight:900;font-size:3.3vw;animation:sbpop .4s cubic-bezier(.2,1.6,.4,1) both}
+        .sb-sizes{flex:none;display:grid;grid-template-columns:repeat(2,auto);gap:.9vw;justify-content:end}
+        .sb-sizes.one{grid-template-columns:auto}
+        .sb-sizes.wide{grid-template-columns:repeat(3,auto)}
+        .sb-sizes span{min-width:6vw;text-align:center;padding:.4vw 1.1vw;border-radius:1.2vw;background:#d8b23a;color:#17130a;font-weight:900;font-size:3.3vw;animation:sbpop .4s cubic-bezier(.2,1.6,.4,1) both}
         .sb-tag{position:absolute;z-index:2;right:2.6vw;bottom:calc(100% - .3vw);padding:.5vw 1.6vw;border-radius:1.2vw 1.2vw 0 0;background:#e0352b;font-weight:900;font-size:2.6vw;letter-spacing:.02em}
         .sb-pop{margin-top:1.8vw;display:inline-flex;align-items:center;gap:1.6vw;padding:1.4vw 2.6vw 1.4vw 1.8vw;border-radius:2.4vw;background:#d8b23a;color:#17130a;box-shadow:0 1vw 3vw rgba(0,0,0,.35);animation:sbslide .45s cubic-bezier(.2,1.3,.3,1) both}
         .sb-pop .e{font-size:5vw;line-height:1;animation:sbwig .9s ease-in-out 2}
@@ -118,7 +120,7 @@ export function StreamStrip({ token, demo, pos, brandName }: { token: string; de
           {(st.itemLabel || rrpTxt) && <div className="sb-type">{st.itemLabel}{st.itemLabel && rrpTxt ? ' · ' : ''}{rrpTxt && <span className="sb-rrp">{rrpTxt}</span>}</div>}
         </div>
         {garmentOf(st.itemLabel) && <GarmentIcon kind={garmentOf(st.itemLabel)!} className="sb-icon" />}
-        {st.sizeRun?.length > 0 && <div className="sb-sizes">{st.sizeRun.map((z: string, i: number) => <span key={z} style={{ animationDelay: `${0.12 + i * 0.06}s` }}>{z}</span>)}</div>}
+        {st.sizeRun?.length > 0 && <div className={`sb-sizes ${st.sizeRun.length === 1 ? 'one' : st.sizeRun.length > 4 ? 'wide' : ''}`}>{st.sizeRun.map((z: string, i: number) => <span key={z} style={{ animationDelay: `${0.12 + i * 0.06}s` }}>{z}</span>)}</div>}
       </div></div> : null}
 
       {!cur && tip === 'custom' && <div className="sb-tip"><div className="sb-btns"><span className="c">Custom</span><span className="b">Bid</span></div><p>{st.tips?.custom || "Tap Custom, type the most you'd pay and lock it in before the timer runs out."}</p></div>}
