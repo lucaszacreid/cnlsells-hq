@@ -77,11 +77,11 @@ export function StreamStrip({ token, demo, pos, brandName }: { token: string; de
         .sb-bar{position:relative;display:flex;align-items:center;gap:2.4vw;padding:1.6vw 2.2vw;border-radius:2.6vw;background:rgba(16,12,6,.86);border:.3vw solid #d8b23a;box-shadow:0 1vw 3.5vw rgba(0,0,0,.4);animation:sbin .55s cubic-bezier(.2,1.25,.3,1) both;overflow:hidden}
         .sb-bar.sd{border-color:#e0352b}
         .sb-bar::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 35%,rgba(255,255,255,.12) 50%,transparent 65%);transform:translateX(-100%);animation:sbshine 5s 1.2s infinite;pointer-events:none}
-        .sb-logo{flex:none;height:9vw;min-width:9vw;max-width:17vw;border-radius:1.6vw;background:#fff;display:grid;place-items:center;padding:.9vw}
-        .sb-logo img{max-height:100%;max-width:100%;object-fit:contain}
-        .sb-logo.mono{background:transparent;padding:0}
+        .sb-logo{flex:none;position:relative;width:13vw;height:9vw;border-radius:1.6vw;background:#fff;overflow:hidden;box-sizing:border-box}
+        .sb-logo img{position:absolute;inset:.9vw;width:calc(100% - 1.8vw);height:calc(100% - 1.8vw);object-fit:contain;object-position:center;display:block}
+        .sb-logo.mono{background:rgba(255,255,255,.08)}
         .sb-logo.mono img{filter:brightness(0) invert(1)}
-        .sb-logo.shop{max-width:34vw;height:10.5vw}
+        .sb-logo.shop{width:24vw;height:10.5vw}
         .sb-tip{margin-top:1.8vw;display:flex;align-items:center;gap:2.2vw;padding:1.6vw 2.2vw;border-radius:2.4vw;background:rgba(255,255,255,.96);color:#17130a;box-shadow:0 1vw 3vw rgba(0,0,0,.35);animation:sbslide .45s cubic-bezier(.2,1.3,.3,1) both}
         .sb-tip.sd{background:#e0352b;color:#fff}
         .sb-tip p{margin:0;font-weight:800;font-size:3.1vw;line-height:1.2}
