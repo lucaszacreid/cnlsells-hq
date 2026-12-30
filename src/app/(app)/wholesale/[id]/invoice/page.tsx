@@ -8,7 +8,7 @@ import { Btn } from '@/components/ui';
 import { PrintButton } from '@/components/PrintButton';
 import { Logo } from '@/components/Logo';
 import { Terms } from '@/components/Terms';
-import { termsText } from '@/lib/terms';
+import { termsText, shortTermsText } from '@/lib/terms';
 import { SITE } from '@/lib/brand';
 import { CopyLink } from '@/components/client';
 import { randomBytes } from 'crypto';
@@ -29,6 +29,10 @@ export default async function Invoice({ params, searchParams }: { params: Promis
   const dd: any = d;
   const supplied = dd.stage_dates?.delivered || dd.delivered_date || null;
   const terms = termsText(s as any);
+  const short = shortTermsText(s as any);
+  const tradingAs = String((s as any).business_name || '').trim();
+  const showTA = tradingAs && tradingAs.toLowerCase() !== String(s.legal_name || '').trim().toLowerCase();
+  const regLine = <>{s.legal_name}{s.company_number && <> · {String(s.company_number).toUpperCase().startsWith('SC') ? 'Registered in Scotland, c' : 'C'}ompany no. {s.company_number}</>} · Registered office: {s.address}</>;
   const isNew = (await searchParams).new;
   let token: string = dd.track_token;
   if (!token) { token = randomBytes(9).toString('base64url'); await db()`update wholesale_deals set track_token = ${token} where id = ${id} and track_token is null`; }
@@ -41,8 +45,8 @@ export default async function Invoice({ params, searchParams }: { params: Promis
       <div className="no-print mb-6 flex flex-wrap items-center gap-2"><Btn href={`/wholesale/${id}`} variant="light">‹ Back to deal</Btn><span className="flex-1" /><CopyLink url={link} label="Copy customer link" /><a href={mail} className="rounded-lg border border-line bg-white px-4 py-2 text-sm font-bold">Email to customer</a><PrintButton label="Print / save PDF" /></div>
       <article className="print-card rounded-2xl border border-line bg-white p-8 sm:p-12">
         <header className="flex flex-wrap items-start justify-between gap-6">
-          <div className="flex items-center gap-4"><Logo size={72} /><div><div className="text-xl font-extrabold">{s.legal_name}</div><div className="text-sm text-ink2">{s.address}</div>{(s as any).invoice_email && <div className="text-sm text-ink2">{(s as any).invoice_email}</div>}{(s as any).tiktok_account && <div className="text-sm text-ink2">TikTok Shop: {(s as any).tiktok_account}</div>}</div></div>
-          <div className="text-right"><div className={`display ${sch ? 'text-4xl' : 'text-5xl'}`}>{sch ? 'Pre-order invoice' : 'Invoice'}</div><div className="mt-1 font-bold">{d.invoice_no}</div><div className="text-sm text-ink2">Invoice date {fmtDate(d.date)}</div>{supplied && <div className="text-sm text-ink2">Supplied {fmtDate(supplied)}</div>}{sch ? <>{dd.expected_date && <div className="text-sm text-ink2">Stock expected {fmtDate(dd.expected_date)} (estimate)</div>}</> : d.due_date && <div className="text-sm text-ink2">Due {fmtDate(d.due_date)}</div>}</div>
+          <div className="flex items-center gap-4"><Logo size={72} /><div><div className="text-xl font-extrabold">{s.legal_name}</div>{showTA && <div className="text-sm font-semibold">Trading as {tradingAs}</div>}<div className="text-sm text-ink2">{s.address}</div>{(s as any).invoice_email && <div className="text-sm text-ink2">{(s as any).invoice_email}</div>}{(s as any).tiktok_account && <div className="text-sm text-ink2">TikTok Shop: {(s as any).tiktok_account}</div>}</div></div>
+          <div className="ml-auto text-right"><div className={`display ${sch ? 'text-3xl' : 'text-5xl'}`}>{sch ? 'Pre-order invoice' : 'Invoice'}</div><table className="ml-auto mt-2 text-sm"><tbody><tr><td className="pr-3 text-right text-ink2">Invoice no.</td><td className="text-right font-bold">{d.invoice_no}</td></tr><tr><td className="pr-3 text-right text-ink2">Invoice date</td><td className="text-right">{fmtDate(d.date)}</td></tr>{sch ? dd.expected_date && <tr><td className="pr-3 text-right text-ink2">Stock expected</td><td className="text-right">{fmtDate(dd.expected_date)} (estimate)</td></tr> : <tr><td className="pr-3 text-right text-ink2">Date of supply</td><td className="text-right">{supplied ? fmtDate(supplied) : 'On dispatch / collection'}</td></tr>}{!sch && <tr><td className="pr-3 text-right text-ink2">Payment due</td><td className="text-right">{d.due_date ? fmtDate(d.due_date) : 'Before dispatch'}</td></tr>}</tbody></table></div>
         </header>
         <section className="mt-10"><div className="text-[12px] font-bold text-taupe">BILL TO</div>
           <div className="mt-1 font-extrabold">{c.business || c.name}</div>{c.business && <div>{c.name}</div>}
@@ -51,7 +55,7 @@ export default async function Invoice({ params, searchParams }: { params: Promis
           <tbody>
             {rows.map(r => <tr key={r.k}><td>{r.desc}</td><td className="r">{r.qty || ''}</td><td className="r">{r.qty ? gbp(r.unit) : ''}</td><td className="r">{gbp(r.amt)}</td></tr>)}
             {d.credit_used_pence > 0 && <tr><td>Referral credit applied</td><td></td><td></td><td className="r">-{gbp(d.credit_used_pence)}</td></tr>}
-            <tr className="font-extrabold"><td>Total</td><td className="r">{units || ''}</td><td></td><td className="r text-lg">{gbp(d.net)}</td></tr>
+            <tr className="font-extrabold"><td>Total due</td><td className="r">{units || ''}</td><td></td><td className="r text-lg">{gbp(d.net)}</td></tr>
             {pays.map((p: any) => <tr key={p.id}><td className="text-ink2">Paid {fmtDate(p.date)} ({p.method})</td><td></td><td></td><td className="r text-ink2">-{gbp(p.amount_pence)}</td></tr>)}
             <tr className="font-extrabold"><td>{sch ? 'Left to pay' : 'Balance due'}</td><td></td><td></td><td className="r text-lg">{gbp(d.owed)}</td></tr>
           </tbody></table>
@@ -68,17 +72,17 @@ export default async function Invoice({ params, searchParams }: { params: Promis
           <div className="mt-1">{sch?.nowDue && <>Bank transfer of <b>{gbp(sch.nowDue.amount)}</b> ({sch.nowDue.what.toLowerCase()}) </>}{!sch && 'Bank transfer '}to <b>{(s as any).pay_account_name || s.legal_name}</b> · Sort code <b>{(s as any).pay_sort_code}</b> · Account <b>{(s as any).pay_account_no}</b></div>
           <div className="text-ink2">Reference: <b>{d.invoice_no}</b>{!d.due_date && <> · Please pay within {(s as any).invoice_terms_days ?? 14} days</>}</div></section>
           : <p className="no-print mt-6 rounded-lg border-2 border-gold p-3 text-sm">Add your bank details in Settings so they print here.</p>)}
-        <section className="mt-6 rounded-xl bg-paper p-4 text-[13px] leading-relaxed">
-          <b>Sold subject to our Conditions of Sale (page 2).</b> {sch ? <>This is a pre-order. The deposit is owed now and is non-refundable except as set out in section 5; the balance is owed by the date shown and before dispatch. If the balance isn't paid on time we may cancel, keep the deposit and resell the goods.</> : <>Payment is due in full in cleared funds before goods are dispatched or collected.</>} The goods remain the property of {s.legal_name} until paid for in full. Check the goods within 48 hours of delivery: visible shortages, damage or wrong items must be reported in writing with photos within that time (other faults within 14 days). Goods may be supplied debranded and must not be advertised using any brand name or trade mark. Paying this invoice confirms acceptance of these conditions.
-        </section>
+        {sch ? <section className="mt-6 rounded-xl bg-paper p-4 text-[13px] leading-relaxed">
+          <b>Sold subject to our Conditions of Sale (page 2).</b> This is a pre-order. The deposit is owed now and is non-refundable except as set out in section 5; the balance is owed by the date shown and before dispatch. If the balance isn&apos;t paid on time we may cancel, keep the deposit and resell the goods. The goods remain the property of {s.legal_name} until paid for in full. Check the goods within 48 hours of delivery: visible shortages, damage or wrong items must be reported in writing with photos within that time (other faults within 14 days). You must not advertise the goods using a brand name or trade mark unless you have the legal right to do so (section 10). We sell to trade buyers only: by ordering you confirm you are buying for your business, not as a consumer. Paying this invoice confirms acceptance of these conditions.
+        </section> : <section className="mt-6 rounded-xl bg-paper p-4"><div className="mb-2 text-[12px] font-bold text-taupe">TERMS OF SALE</div><Terms text={short} small /></section>}
         <p className="mt-3 text-sm text-ink2">Thank you for your business.</p>
-        <footer className="mt-8 border-t border-line pt-3 text-[12px] text-taupe">{s.legal_name}{s.company_number && <> · {String(s.company_number).toUpperCase().startsWith("SC") ? "Registered in Scotland, c" : "C"}ompany no. {s.company_number}</>} · Registered office: {s.address}</footer>
+        <footer className="mt-8 border-t border-line pt-3 text-[12px] text-taupe">{regLine}</footer>
       </article>
-      <article className="print-card mt-6 break-before-page rounded-2xl border border-line bg-white p-8 sm:p-12">
+      {sch && <article className="print-card mt-6 break-before-page rounded-2xl border border-line bg-white p-8 sm:p-12">
         <div className="mb-4 flex items-baseline justify-between gap-4"><h2 className="text-lg font-extrabold">Conditions of Sale</h2><span className="text-[12px] text-taupe">{s.legal_name} · {d.invoice_no}</span></div>
         <Terms text={terms} small />
-        <footer className="mt-6 border-t border-line pt-3 text-[11px] text-taupe">{s.legal_name}{s.company_number && <> · {String(s.company_number).toUpperCase().startsWith("SC") ? "Registered in Scotland, c" : "C"}ompany no. {s.company_number}</>} · Registered office: {s.address}</footer>
-      </article>
+        <footer className="mt-6 border-t border-line pt-3 text-[11px] text-taupe">{regLine}</footer>
+      </article>}
     </div>
   );
 }

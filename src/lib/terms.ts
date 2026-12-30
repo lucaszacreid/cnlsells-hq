@@ -1,7 +1,7 @@
 // Default Conditions of Sale for wholesale / brokered stock. Editable in Settings.
 // Plain text: a line starting "1." etc. is a heading, other lines are paragraphs. {company} is replaced with the registered name.
 export const DEFAULT_TERMS = `1. These conditions
-These conditions apply to every sale of goods by {company} ("we", "us") to the buyer named on the invoice ("you"). We sell to trade buyers only, for resale, and not to consumers. We show you these conditions before you order (on our quote, pre-order invoice or customer link). They apply instead of any terms you send us, and can only be changed in writing by one of our directors. A contract is made when we accept your order in writing or send our invoice and you pay or confirm it. Paying, confirming, or collecting or accepting the goods confirms you accept these conditions.
+These conditions apply to every sale of goods by {company} ("we", "us") to the buyer named on the invoice ("you"). We sell to trade buyers only, for resale, and not to consumers. By placing an order you confirm that you are buying in the course of your business and not as a consumer. We show you these conditions before you order (on our quote, pre-order invoice or customer link). They apply instead of any terms you send us, and can only be changed in writing by one of our directors. A contract is made when we accept your order in writing or send our invoice and you pay or confirm it. Paying, confirming, or collecting or accepting the goods confirms you accept these conditions.
 
 2. The goods
 Our stock is clearance, end-of-line and surplus stock bought from third parties. The goods will match the description on our invoice in all material respects, but sizes, colours, mixes and quantities are approximate and are as supplied unless we agree otherwise in writing. The goods are sold for resale, not as new retail stock, at a price that reflects this, and may have minor marks, missing tags or no original packaging.
@@ -64,4 +64,33 @@ export function termsBlocks(text: string): TermsBlock[] {
     else { if (!out.length) out.push({ p: [] }); out[out.length - 1].p.push(line); }
   }
   return out;
+}
+
+// Short terms printed on the one-page invoice for ordinary (non pre-order) trade sales.
+export const SHORT_TERMS = `1. Trade only
+We sell to businesses for resale. By ordering, you confirm you are buying in the course of your business and not as a consumer.
+
+2. The goods
+Clearance and surplus stock, sold as described on this invoice. Sizes, colours and mixes are approximate, and items may have minor marks or no tags or packaging, as the description or grade shows.
+
+3. Payment
+Payment is due in full, in cleared funds, before dispatch or collection, unless this invoice shows another due date. Late payments may incur statutory interest and compensation under the Late Payment of Commercial Debts (Interest) Act 1998.
+
+4. Checking your order
+Report any shortage, damage or wrong item in writing, with photos, within 48 hours of receipt, and any hidden fault within 14 days. For a valid claim we will replace, credit or refund the affected items only. Otherwise goods cannot be returned.
+
+5. Ownership and risk
+The goods remain ours until everything you owe us is paid in full. Risk passes to you on dispatch or collection.
+
+6. Resale
+You are responsible for how you describe and resell the goods. You must not use a brand name or trade mark unless you have the legal right to, and you must follow any marketplace rules.
+
+7. Liability
+Our liability is limited to the value of this invoice. We are not liable for lost profit or indirect loss. Nothing in these terms limits liability that cannot legally be limited.
+
+8. Law
+These terms are governed by the law of Scotland and the Scottish courts have jurisdiction.`;
+
+export function shortTermsText(s: { legal_name?: string }) {
+  return SHORT_TERMS.replaceAll('{company}', s.legal_name || 'the seller');
 }

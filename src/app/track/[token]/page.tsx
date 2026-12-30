@@ -6,7 +6,7 @@ import { fmtDate } from '@/lib/dates';
 import { Logo } from '@/components/Logo';
 import { STAGES, stageIndex } from '@/lib/dealStages';
 import { Terms } from '@/components/Terms';
-import { termsText } from '@/lib/terms';
+import { termsText, shortTermsText } from '@/lib/terms';
 
 export const dynamic = 'force-dynamic';
 export const metadata = { robots: { index: false } };
@@ -80,9 +80,9 @@ export default async function Track({ params }: { params: Promise<{ token: strin
             <li key={i} className="py-2 text-[15px]"><span className="text-taupe">{new Date(e.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' })}</span> · {e.note}</li>))}</ul>
         </section>}
         <details className="mt-4 rounded-3xl bg-white p-6 shadow-sm">
-          <summary className="cursor-pointer font-extrabold">Conditions of Sale</summary>
+          <summary className="cursor-pointer font-extrabold">{sch ? 'Conditions of Sale' : 'Terms of sale'}</summary>
           <p className="mt-2 text-[13px] text-taupe">This order is sold on the conditions below. Paying for the order confirms you accept them.</p>
-          <div className="mt-3"><Terms text={termsText(s)} /></div>
+          <div className="mt-3"><Terms text={sch ? termsText(s) : shortTermsText(s)} /></div>
         </details>
         <p className="mt-6 text-center text-[12px] text-taupe">{s.legal_name}{s.company_number ? ` · ${String(s.company_number).toUpperCase().startsWith('SC') ? 'Registered in Scotland' : 'Company'} no. ${s.company_number}` : ''}{s.address ? ` · ${s.address}` : ''}{s.invoice_email ? ` · ${s.invoice_email}` : ''}</p>
       </div>
