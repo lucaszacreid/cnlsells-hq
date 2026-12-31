@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ACCOUNTANT } from '@/lib/brand';
+import { ACCOUNTANT, BRAND } from '@/lib/brand';
 import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth';
 import { db } from '@/lib/db';
@@ -10,6 +10,7 @@ import { Card, Field, Badge } from '@/components/ui';
 import { Submit } from '@/components/client';
 import { AovChart } from '@/components/Charts';
 import { CustomerGlobe } from '@/components/CustomerGlobe';
+import { YearReplay } from '@/components/YearReplay';
 import { customerMap } from '@/lib/customerMap';
 
 export const dynamic = 'force-dynamic';
@@ -23,6 +24,8 @@ async function saveFee(f: FormData) {
 }
 
 const p2 = (p: number) => gbp(Math.round(p));
+// The trading name drives the film's badge ("CNL Sells" → CNL / SELLS); falls back to the HQ's own mark.
+const brandMark = (name: string) => { const w = name.trim().split(/\s+/).filter(Boolean); return w.length ? { mark: w[0], sub: w.slice(1).join(' ') } : { mark: BRAND.mark, sub: BRAND.markSub }; };
 
 export default async function Numbers({ searchParams }: { searchParams: Promise<{ p?: string }> }) {
   await requireUser('owner');
@@ -150,7 +153,23 @@ export default async function Numbers({ searchParams }: { searchParams: Promise<
           </div>
         </div>
       </section>
-      <CustomerGlobe {...(await customerMap())} />
+      {await (async () => {
+        const map = await customerMap();
+        const now = new Date(), year = now.getUTCMonth() === 0 ? now.getUTCFullYear() - 1 : now.getUTCFullYear();
+        const y0 = `${year}-01-01`, y1 = `${year + 1}-01-01`;
+        const sql = db();
+        const rows = await sql`select date::text d, sum(case when coalesce(parcels,0) > 0 then parcels else coalesce(items_sold,0) end)::int n from streams where date >= ${y0} and date < ${y1} group by date order by date`;
+        const curve = rows.map((r: any) => [String(r.d), Number(r.n)] as [string, number]);
+        const ords = await sql`select extract(epoch from at)::bigint ts, outcode from area_orders where at >= ${y0} and at < ${y1}
+          union all select extract(epoch from created_at)::bigint, outcode from live_orders where outcode is not null and created_at >= ${y0} and created_at < ${y1} and order_id not in (select order_id from area_orders)`.catch(() => [] as any[]);
+        const orders = ords.map((r: any) => [Number(r.ts), String(r.outcode)] as [number, string]);
+        const ds = map.districts.filter(d => d.f >= y0 && d.f < y1);
+        return <>
+          <CustomerGlobe {...map} />
+          {ds.length > 0 && <YearReplay districts={ds} orders={orders} curve={curve} year={year} handle={String((s as any).tiktok_account || '')}
+            sales={ds.reduce((a, d) => a + d.s, 0)} brand={brandMark(String((s as any).business_name || ''))} />}
+        </>;
+      })()}
 
       <section className="mt-8 overflow-hidden rounded-3xl border-2 border-ink bg-white">
         <div className="grid gap-0 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">

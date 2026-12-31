@@ -45,6 +45,7 @@ export async function importAreas(_: unknown, f: FormData): Promise<{ ok?: strin
   const col = (...names: string[]) => head.findIndex(h => names.includes(h));
   const agg = new Map<string, { orders: Set<string> | number; items: number; sales: number; first: Date | null }>();
   let until: Date | null = null, used = 0, skipped = 0;
+  const perOrder = new Map<string, { pc: string; at: Date }>(); // each order's area and time, for the year film
   const bump = (pc: string, o: string | number, items: number, sales: number, d: Date | null) => {
     const a = agg.get(pc) ?? { orders: typeof o === 'string' ? new Set<string>() : 0, items: 0, sales: 0, first: null };
     if (typeof o === 'string') (a.orders as Set<string>).add(o); else a.orders = (a.orders as number) + o;
@@ -63,7 +64,9 @@ export async function importAreas(_: unknown, f: FormData): Promise<{ ok?: strin
     for (const r of rows.slice(1)) {
       if (iSt >= 0 && /cancel/i.test(String(r[iSt] ?? ''))) continue;
       const pc = outcodeOf(r[iZip]); if (!knownOutcode(pc)) { skipped++; continue; }
-      bump(pc, String(r[iId]), iQty >= 0 ? Number(r[iQty]) || 1 : 1, iSub >= 0 ? money(r[iSub]) : 0, iAt >= 0 ? dateOf(r[iAt]) : null); used++;
+      const at = iAt >= 0 ? dateOf(r[iAt]) : null, oid = String(r[iId]);
+      bump(pc, oid, iQty >= 0 ? Number(r[iQty]) || 1 : 1, iSub >= 0 ? money(r[iSub]) : 0, at); used++;
+      if (at && oid && !perOrder.has(oid)) perOrder.set(oid, { pc, at });
     }
   }
   if (!agg.size) return { error: 'No UK postcodes found in that file.' };
@@ -73,6 +76,11 @@ export async function importAreas(_: unknown, f: FormData): Promise<{ ok?: strin
     for (const [pc, a] of agg) {
       const orders = typeof a.orders === 'number' ? a.orders : a.orders.size;
       await t`insert into customer_areas (outcode, orders, items, sales_pence, first_date) values (${pc}, ${orders}, ${a.items}, ${a.sales}, ${a.first ? a.first.toISOString().slice(0, 10) : null})`;
+    }
+    if (perOrder.size) {
+      await t`delete from area_orders`;
+      const all = [...perOrder].map(([order_id, v]) => ({ order_id, outcode: v.pc, at: v.at }));
+      for (let i = 0; i < all.length; i += 1000) await t`insert into area_orders ${t(all.slice(i, i + 1000), 'order_id', 'outcode', 'at')} on conflict (order_id) do nothing`;
     }
     await t`update settings set areas_until = ${until}, areas_note = ${`${file.name.slice(0, 60)} · ${used} lines`} where id = 1`;
   });

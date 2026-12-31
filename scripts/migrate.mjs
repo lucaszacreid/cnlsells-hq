@@ -249,6 +249,7 @@ create table if not exists overlay_state (
   mode_changed_at timestamptz default now(), updated_at timestamptz default now());
 insert into overlay_state (id) values (1) on conflict (id) do nothing;
 create table if not exists customer_areas (outcode text primary key, orders int not null default 0, items int not null default 0, sales_pence bigint not null default 0, first_date date);
+create table if not exists area_orders (order_id text primary key, outcode text not null, at timestamptz not null);
 alter table settings add column if not exists areas_until timestamptz;
 alter table settings add column if not exists areas_note text default '';
 alter table live_orders add column if not exists outcode text;
