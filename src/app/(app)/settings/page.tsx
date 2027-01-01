@@ -2,6 +2,7 @@ import { BRAND } from '@/lib/brand';
 import { DEFAULT_TERMS } from '@/lib/terms';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { headers } from 'next/headers';
 import bcrypt from 'bcryptjs';
 import { requireUser } from '@/lib/auth';
 import { db } from '@/lib/db';
@@ -53,6 +54,23 @@ async function addUser(f: FormData) {
   revalidatePath('/settings');
   redirect('/settings?saved=1');
 }
+async function makeInvite(f: FormData) {
+  'use server';
+  if (DEMO) redirect('/settings?err=demo');
+  await requireUser('owner');
+  const name = String(f.get('name') || '').trim();
+  if (!name) redirect('/settings?err=user');
+  await db()`insert into invites (name, role) values (${name}, ${String(f.get('role')) === 'owner' ? 'owner' : 'staff'})`;
+  revalidatePath('/settings');
+  redirect('/settings?saved=1#invites');
+}
+async function cancelInvite(token: string) {
+  'use server';
+  if (DEMO) redirect('/settings?err=demo');
+  await requireUser('owner');
+  await db()`delete from invites where token = ${token} and used_at is null`;
+  revalidatePath('/settings');
+}
 async function removeUser(id: number) {
   'use server';
   if (DEMO) redirect('/settings?err=demo');
@@ -75,7 +93,10 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const me = await requireUser('owner');
   const s = await getSettings();
   const users = await db()`select id, name, email, role from users order by role, name`;
+  const invites = await db()`select token, name, role, expires_at from invites where used_at is null and expires_at > now() order by created_at desc`;
   const q = await searchParams;
+  const h = await headers();
+  const origin = `${h.get('x-forwarded-proto') || 'https'}://${h.get('host')}`;
   return (
     <>
       <PageHeader title="Settings" sub={q.welcome ? 'Welcome! Start by checking your company details. They drive every deadline and the month-end statements.' : 'Company details, logins and passwords.'} />
@@ -125,6 +146,18 @@ export default async function Settings({ searchParams }: { searchParams: Promise
               <Field label="Access"><select name="role"><option value="staff">{ACADEMY ? 'Coach: own sessions & pay' : 'Team member: own shifts, hours & pay, plus Pick & Pack'}</option><option value="owner">Owner: everything</option></select></Field>
               <div className="sm:col-span-2"><Submit>Add login</Submit></div>
             </form>
+            <div id="invites" className="mt-6 border-t border-line pt-4">
+              <div className="text-[14px] font-bold">Invite link</div>
+              <p className="mb-2 text-[13px] text-taupe">Send someone a one-time link. They pick their own email and password. Links expire after 14 days.</p>
+              {invites.length > 0 && <ul className="mb-3 space-y-2">{invites.map((i: any) => (
+                <li key={i.token} className="rounded-lg bg-paper p-2 text-[13px]"><div className="flex items-center justify-between gap-2"><b>{i.name}</b><span className="flex items-center gap-2"><Badge tone={i.role === 'owner' ? 'dark' : 'plain'}>{i.role === 'owner' ? 'Owner' : 'Team member'}</Badge><ConfirmDelete label="×" message={`Cancel ${i.name}'s invite?`} action={cancelInvite.bind(null, i.token)} /></span></div>
+                  <input readOnly className="mt-1 w-full font-mono text-[12px]" value={`${origin}/invite/${i.token}`} /></li>))}</ul>}
+              <form action={makeInvite} className="grid gap-3 sm:grid-cols-2">
+                <Field label="Their name"><input name="name" required /></Field>
+                <Field label="Access"><select name="role"><option value="staff">Team member</option><option value="owner">Owner: everything</option></select></Field>
+                <div className="sm:col-span-2"><Submit variant="light">Make invite link</Submit></div>
+              </form>
+            </div>
             <p className="mt-3 text-[13px] text-taupe">Adding an email that already exists resets its password. Tip: create team logins from the Team page so they're linked to their shifts automatically.</p>
           </Card>
           {!ACADEMY && <Card title="Referral credit">

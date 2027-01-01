@@ -256,6 +256,9 @@ create table if not exists area_orders (order_id text primary key, outcode text 
 alter table settings add column if not exists areas_until timestamptz;
 alter table settings add column if not exists areas_note text default '';
 alter table live_orders add column if not exists outcode text;
+-- Setup kit: equipment and supplies list with links (seeded per company from scripts/kits/<brand>.json)
+create table if not exists invites (token text primary key default md5(random()::text || clock_timestamp()::text) || md5(random()::text), name text not null, role text not null default 'staff', created_at timestamptz default now(), used_at timestamptz, expires_at timestamptz default now() + interval '14 days');
+create table if not exists kit_items (id serial primary key, section text default '', name text not null, note text default '', url text default '', sort int default 0, created_at timestamptz default now());
 -- Buyer bins: each buyer gets a bin for the day; every lot they win goes in it
 create table if not exists lot_log (id serial primary key, at timestamptz not null default now(), lot_no int, label text default '');
 create index if not exists lot_log_at on lot_log (at);
@@ -298,6 +301,15 @@ create table if not exists custom_deadlines (
 try {
   await sql.unsafe(statements);
   console.log('[migrate] Database is up to date.');
+  // Seed this company's setup kit once, if it ships one and the list is empty
+  try {
+    const { readFileSync, existsSync } = await import('node:fs');
+    const f = new URL(`./kits/${(process.env.NEXT_PUBLIC_BRAND_NAME || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-')}.json`, import.meta.url);
+    if (process.env.NEXT_PUBLIC_BRAND_NAME && existsSync(f)) {
+      const [{ n }] = await sql`select count(*)::int n from kit_items`;
+      if (!n) { const items = JSON.parse(readFileSync(f, 'utf8')); let i = 0; for (const it of items) await sql`insert into kit_items (section, name, note, url, sort) values (${it.section || ''}, ${it.name}, ${it.note || ''}, ${it.url || ''}, ${i++})`; console.log(`[migrate] Seeded setup kit (${items.length})`); }
+    }
+  } catch (e) { console.log('[migrate] Setup kit seed skipped:', e.message); }
   if (process.env.DEMO_SEED === '1') { const { seedDemo } = await import('./seed-demo.mjs'); await seedDemo(sql); }
 } catch (e) {
   console.error('[migrate] Failed:', e.message);

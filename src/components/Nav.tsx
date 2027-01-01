@@ -21,6 +21,7 @@ const RESELLER = [
   { href: '/expenses', label: 'Expenses' },
   { href: '/overheads', label: 'Overheads' },
   { href: '/team', label: 'Team & hours' },
+  { href: '/kit', label: 'Setup kit' },
   { href: '/forecast', label: 'Forecast' },
   { href: '/reports', label: 'Reports & statements' },
   { href: '/deadlines', label: 'Deadlines' },
@@ -42,7 +43,7 @@ const ACADEMY_NAV = [
   { href: '/settings', label: 'Settings' },
 ];
 const OWNER = ACADEMY ? ACADEMY_NAV : RESELLER;
-const STAFF = ACADEMY ? [{ href: '/me', label: 'My sessions & pay' }] : [{ href: '/me', label: 'My shifts & pay' }, { href: '/pick-pack', label: 'Pick & Pack' }];
+const STAFF = ACADEMY ? [{ href: '/me', label: 'My sessions & pay' }] : [{ href: '/me', label: 'My shifts & pay' }, { href: '/pick-pack', label: 'Pick & Pack' }, { href: '/kit', label: 'Setup kit' }];
 
 export function Nav({ role, name, logout }: { role: string; name: string; logout: () => Promise<void> }) {
   const path = usePathname();
