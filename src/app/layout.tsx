@@ -1,4 +1,4 @@
-import { BRAND } from '@/lib/brand';
+import { BRAND, THEME } from '@/lib/brand';
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
 
@@ -7,7 +7,7 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, them
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-GB">
+    <html lang="en-GB" style={Object.keys(THEME).length ? (THEME as any) : undefined}>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />

@@ -14,6 +14,9 @@ const BN = process.env.NEXT_PUBLIC_BRAND_NAME || 'Butterflybrands';
 const LN = process.env.BRAND_LEGAL_NAME || (process.env.NEXT_PUBLIC_BRAND_NAME ? process.env.NEXT_PUBLIC_BRAND_NAME.toUpperCase() + ' LTD' : 'BUTTERFLYBRANDS LTD');
 const TA = process.env.BRAND_TIKTOK_ACCOUNT ?? (process.env.NEXT_PUBLIC_BRAND_NAME ? '' : 'CNL Sells');
 const lit = v => `'${String(v).replace(/'/g, "''")}'`;
+// Other companies start blank: never carry the original company's address or accountant into a new copy.
+const ORIG = !process.env.NEXT_PUBLIC_BRAND_NAME;
+const ADDR = ORIG ? '3 Dava Street, Glasgow' : '', ACC = ORIG ? 'Burgoyne Carey Accountants' : '';
 
 const statements = `
 create table if not exists users (
@@ -22,7 +25,7 @@ create table if not exists users (
 
 create table if not exists settings (
   id int primary key default 1, business_name text default ${lit(BN)}, legal_name text default ${lit(LN)},
-  address text default '3 Dava Street, Glasgow', accountant text default 'Burgoyne Carey Accountants',
+  address text default ${lit(ADDR)}, accountant text default ${lit(ACC)},
   accountant_email text default '', company_number text default '', utr text default '',
   incorporation_date date, year_end_month int default 3, year_end_day int default 31,
   confirmation_date date, cash_balance_pence bigint default 0, cash_balance_date date,
