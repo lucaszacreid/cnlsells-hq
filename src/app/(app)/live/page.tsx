@@ -30,6 +30,7 @@ function Tabs({ tab, live }: { tab: Tab; live: boolean }) {
       {TABS.map(([k, label]) => <Link key={k} href={k === 'live' ? '/live' : `/live?tab=${k}`} className={`-mb-px whitespace-nowrap border-b-[3px] px-4 py-2.5 text-[15px] font-bold ${tab === k ? 'border-ink text-ink' : 'border-transparent text-ink2 hover:text-ink'}`}>
         {label}{k === 'live' && live && <span className="ml-1.5 inline-block h-2 w-2 rounded-full bg-red align-middle" />}
       </Link>)}
+      <Link href="/live/bins" className="-mb-px whitespace-nowrap border-b-[3px] border-transparent px-4 py-2.5 text-[15px] font-bold text-ink2 hover:text-ink">Buyer bins ↗</Link>
     </nav>
   );
 }

@@ -253,6 +253,15 @@ create table if not exists area_orders (order_id text primary key, outcode text 
 alter table settings add column if not exists areas_until timestamptz;
 alter table settings add column if not exists areas_note text default '';
 alter table live_orders add column if not exists outcode text;
+-- Buyer bins: each buyer gets a bin for the day; every lot they win goes in it
+create table if not exists lot_log (id serial primary key, at timestamptz not null default now(), lot_no int, label text default '');
+create index if not exists lot_log_at on lot_log (at);
+create table if not exists live_bins (day date not null, buyer_key text not null, buyer text default '', bin_no int not null, packed_at timestamptz, created_at timestamptz default now(), primary key (day, buyer_key));
+create unique index if not exists live_bins_no on live_bins (day, bin_no);
+alter table live_orders add column if not exists buyer_id text;
+alter table live_orders add column if not exists lot_no int;
+alter table live_orders add column if not exists lot_label text;
+alter table live_orders add column if not exists lot_set boolean default false;
 alter table overlay_state add column if not exists brand_id int;
 alter table overlay_state add column if not exists size_run text default '';
 alter table overlay_state add column if not exists item_label text default '';
