@@ -1,0 +1,37 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #0d0e10;
+  --color-ink2: #3b3f46;
+  --color-panel: #16181c;
+  --color-hivis: #ffd60a;
+  --color-hivis-d: #e6bd00;
+  --color-paper: #f4f3ee;
+  --color-line: #dedcd3;
+  --color-mute: #8b9099;
+  --color-red: #ff6b5e;
+  --color-good: #6fe39b;
+  --font-display: "Anton", "Arial Narrow", Impact, sans-serif;
+  --font-sans: "Archivo", system-ui, sans-serif;
+}
+
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body { background: var(--color-ink); color: #fff; font-family: var(--font-sans); }
+.display { font-family: var(--font-display); font-style: italic; letter-spacing: .01em; text-transform: uppercase; }
+.num { font-variant-numeric: tabular-nums; }
+
+.fld { width: 100%; min-height: 46px; padding: 8px 12px; border: 1.5px solid rgba(255,255,255,.18); border-radius: 12px; background: rgba(255,255,255,.06); font-size: 16px; color: #fff; }
+.fld::placeholder { color: rgba(255,255,255,.35); }
+.fld-light { border-color: var(--color-line); background: #fff; color: var(--color-ink); }
+input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible { outline: 3px solid var(--color-hivis); outline-offset: 1px; }
+label.f { display: block; font-size: 13px; font-weight: 700; margin-bottom: 5px; color: rgba(255,255,255,.7); }
+select.fld option { color: #000; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 44px; padding: 0 1.1rem; border-radius: 999px; font-weight: 800; }
+.btn-hivis { background: var(--color-hivis); color: var(--color-ink); }
+.btn-hivis:hover { background: #ffe14d; }
+.btn-ghost { border: 1.5px solid rgba(255,255,255,.22); color: #fff; }
+.btn-ghost:hover { background: rgba(255,255,255,.06); }
+.card { background: var(--color-panel); border: 1px solid rgba(255,255,255,.06); border-radius: 24px; }
+
+@keyframes binflash { 0% { box-shadow: 0 0 0 0 rgba(255,214,10,.85); transform: scale(1.015) } 100% { box-shadow: 0 0 0 26px rgba(255,214,10,0); transform: scale(1) } }
